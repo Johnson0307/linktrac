@@ -159,6 +159,12 @@ export const manuais = {
     limites: ['Restrito à administração da empresa proprietária. Até 2.000 leituras por consulta e período máximo de 366 dias.', 'A exportação contém dados recebidos; não inventa combustível ou quilometragem.'],
     empresa: { passos: ['Cadastre o veículo e configure a integração na Central operacional.', 'Escolha apenas as colunas necessárias e confira o período antes de exportar.'], observacoes: ['O resumo financeiro fica na Central operacional e considera registros reais de abastecimento e manutenção.'] },
   },
+  conteineres: {
+    titulo: 'Contêineres e locações', objetivo: 'Controlar patrimônio, CTRs, entregas, retiradas, despachos e financeiro das locações.',
+    uso: ['Cadastre os clientes de locação e os contêineres na base. Abra Novo CTR para reservar um contêiner.', 'Informe endereço, ponto no mapa, valor, vencimento e prazo. Confirme a entrega ou despache a rota para um motorista.', 'Use Solicitar retirada e conclua a coleta. Após descarregar, registre o retorno vazio à base.', 'Consulte mapa, alertas e relatórios com período, motorista, caminhão e situação.'],
+    limites: ['As coordenadas do CTR são locais informados, não GPS do contêiner. Posições de caminhões mostram seu horário real.', 'O cálculo é uma sugestão heurística. Sem roteador configurado, mostra estimativa em linha reta. A simulação de cheios/vazios permanece no TMS.', 'Financeiro registra títulos e pagamentos internos. Notas fiscais são emitidas externamente; contratos são minutas sem assinatura. Não há envio automático ao Asaas ou a órgãos ambientais.'],
+    empresa: { passos: ['Em Financeiro → Configuração, preencha os dados da empresa, a localização da base e o texto de contrato.', 'Registre pagamentos parciais ou use o modelo CSV, confira a prévia e confirme a importação. Arquivo inválido não importa pagamentos parcialmente.', 'Anexe até cinco arquivos de 1 MB por registro: fotos, PDF ou XML. Use Histórico para conferir responsável, data e horário.', 'O motorista acessa Contêineres → Envios com a própria conta e conclui apenas suas etapas.'], observacoes: ['Nenhum cadastro do LinkConteiner é importado automaticamente.', 'O alerta de parada sem CTR exige ativação, base cadastrada e GPS recente e contínuo. Chamados são internos da empresa.'] },
+  },
   tms: {
     titulo: 'Roteirização de entregas e contêineres', objetivo: 'Selecionar as paradas do veículo, calcular o percurso e registrar o andamento.',
     uso: ['Abra Roteirização de entregas e selecione o veículo.', 'Use Abrir câmera ou Buscar código para localizar uma nota ou etiqueta cadastrada. Importe o XML da NF-e para aproveitar os dados de endereço de uma nota nova.', 'Confira os endereços e marque as entregas da rota. Informe a origem e a partida em Planejar rota e clique em Calcular rota.', 'No mapa, abra Camadas do mapa para alternar a linha do trajeto e os marcadores das paradas. Registre a chegada e conclua a entrega com o nome do recebedor, observação ou foto. Se não conseguir entregar, registre a tentativa e o motivo. Consulte as entregas encerradas em Histórico de entregas e comprovantes.'],
@@ -349,7 +355,7 @@ export const manuais = {
 export const secaoPorRota = {
   '/': 'painel', '/dashboard': 'painel', '/mapa': 'painel', '/minhas-rotas': 'rotasMapa', '/rastreamento': 'rastreamento', '/veiculos': 'veiculos',
   '/pessoas': 'familia', '/pessoas/aparelho': 'familia', '/pessoas/verificacoes': 'familia', '/jornada': 'jornada', '/tags-ble': 'tagsBle', '/operacao': 'operacao', '/rastreadores': 'equipamentos', '/cameras': 'videotelemetria', '/motoristas': 'motoristas', '/relatorios': 'relatorios', '/tms': 'tms', '/configuracoes': 'configuracoes',
-  '/monitoramento': 'monitoramento', '/agro': 'agro',
+  '/monitoramento': 'monitoramento', '/agro': 'agro', '/conteineres': 'conteineres',
   '/usuarios': 'usuarios', '/espelhamentos': 'espelhamentos', '/login': 'login', '/register': 'registro',
 };
 const moduloDeCadastro = {

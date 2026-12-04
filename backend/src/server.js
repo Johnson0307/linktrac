@@ -38,6 +38,8 @@ app.use(cors(corsOptions));
 const lerJson = express.json();
 app.use((req, res, next) => {
   if (req.method === 'PATCH' && /^\/api\/tms\/paradas\/[^/]+\/status\/?$/i.test(req.path)) return next();
+  if (req.method === 'POST' && /^\/api\/conteineres\/anexos\/[a-f0-9]{24}\/?$/i.test(req.path)) return next();
+  if (req.method === 'POST' && /^\/api\/conteineres\/importar\/(previa|confirmar)\/?$/i.test(req.path)) return next();
   return lerJson(req, res, next);
 });
 app.use(require('./middlewares/auditoriaMiddleware').auditar);
@@ -61,6 +63,7 @@ app.use('/api/jornada', require('./routes/jornadaRoutes'));
 app.use('/api/motoristas', require('./routes/motoristaRoutes'));
 app.use('/api/assistente-manutencao', require('./operacao/agenteRotas').router);
 app.use('/api/tms', require('./operacao/tms'));
+app.use('/api/conteineres', require('./operacao/conteineres').router);
 app.use('/api/operacao', require('./operacao/rotas').router);
 app.use('/api/integracao', require('./operacao/integracao'));
 app.use('/api/relatorios', require('./operacao/relatorios').router);

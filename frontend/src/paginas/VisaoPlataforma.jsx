@@ -34,6 +34,7 @@ const modulos = [
       ['Roteirização de entregas', 'Cadastro de paradas, importação de XML da NF-e e leitura de QR Code, código de barras ou etiqueta para localizar entregas cadastradas.'],
       ['Acompanhamento de entregas', 'Janelas de atendimento, chegada, conclusão, tentativa e comprovante com recebedor, observação ou foto.'],
       ['Operação de contêineres', 'Retirada de cheios, entrega de vazios, descarregamento, movimentações por parada e comparação do saldo planejado com o realizado.'],
+      ['Contêineres e locações', 'Patrimônio, clientes de locação, CTRs, prazos, mapa, retiradas, despachos ao motorista, comprovantes, títulos internos, pagamentos, CSV, notas externas, minutas e chamados internos.'],
     ],
   },
   {

@@ -10,6 +10,7 @@ const itens = [
  ['/', 'Visão geral', 'painel', 'Operação'], ['/mapa','Mapa geral','mapa','Operação'], ['/rastreamento','Rastreamento','mapa','Operação'],
  ['/pessoas','Pessoas e família','pessoas','Operação'], ['/monitoramento','Central de monitoramento','painel','Operação'], ['/agro','Agro e talhões','mapa','Operação'],
  ['/historicos','Históricos','historico','Operação'], ['/manutencao','Manutenção','ferramenta','Gestão'], ['/jornada','Jornada de trabalho','historico','Gestão'],
+ ['/conteineres','Contêineres e locações','carga','Operação'],
  ['/relatorios','Relatórios','relatorio','Relatórios'],
  ['/configuracoes','Configurações','ajustes','Administração'], ['/manuais','Manuais','relatorio','Ajuda']
 ];
