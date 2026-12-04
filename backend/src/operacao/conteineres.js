@@ -9,6 +9,7 @@ const Veiculo = require('../models/Veiculo');
 const Motorista = require('../models/Motorista');
 const Localizacao = require('../models/Localizacao');
 const { planejar, localizar, pontoValido } = require('./roteirizacao');
+const { otimizarFrota, montarViagens } = require('./conteinerRoteirizacao');
 const { metrosEntre } = require('./telemetria');
 const R = require('./conteinerRegras');
 const { id } = require('./validacao');
@@ -74,7 +75,7 @@ router.get('/', tratar(async (req, res) => {
   let registros;
   if (motoristaId) {
     const envios = await Registro.find({ ...filtro(req, 'envio'), 'dados.motoristaId': motoristaId }).sort({ createdAt: -1 }).limit(100).lean();
-    const ctrIds = envios.flatMap(e => e.dados.paradas.map(p => p.ctrId));
+    const ctrIds = envios.flatMap(e => e.dados.paradas.map(p => p.ctrId).filter(Boolean));
     registros = [...envios, ...await Registro.find({ ...filtro(req, 'ctr'), _id: { $in: ctrIds } }).limit(2000).lean()];
     registros = registros.map(r => ({ ...r, dados: r.tipo === 'ctr' ? { numero: r.dados.numero, endereco: r.dados.endereco, latitude: r.dados.latitude, longitude: r.dados.longitude, conteinerId: r.dados.conteinerId } : r.dados }));
   } else registros = await Registro.find({ ...escopo(req), tipo: { $nin: ['importacao', 'resolucao'] } }).sort({ createdAt: -1 }).limit(5001).lean();
@@ -199,6 +200,7 @@ router.post('/conteineres/:id/base', tratar(async (req, res) => resposta(res, aw
   if (c.dados.estado !== 'em_transito') R.falhar('Confirme a retirada antes do retorno à base.');
   const ctr = c.dados.ctrId && await obter(req, 'ctr', c.dados.ctrId, s);
   if (ctr && !ctr.dados.retiradoEm) R.falhar('Há uma entrega ou retirada ainda em execução.', 409);
+  if (ctr && await Registro.exists({ ...filtro(req, 'envio'), 'dados.estado': 'em_rota', 'dados.paradas': { $elemMatch: { acao: 'base', descarregarCtrIds: String(ctr._id), concluidaEm: { $exists: false } } } }).session(s)) R.falhar('Confirme a descarga pela sequência da rota em Envios.', 409);
   return gravar(req, c, { ...c.dados, estado: 'na_base', carga: 'vazio', ctrId: null, latitude: null, longitude: null }, 'descarga_e_base', s);
 }))));
 router.post('/localizar', tratar(async (req, res) => {
@@ -215,26 +217,23 @@ router.post('/planejar', tratar(async (req, res) => {
   resposta(res, plano);
 }));
 router.post('/planejar-frota', tratar(async (req, res) => {
-  const { ctrIds, veiculoIds, origem, partida } = req.body;
-  if (!Array.isArray(ctrIds) || !ctrIds.length || ctrIds.length > 100 || !ctrIds.every(id) || new Set(ctrIds).size !== ctrIds.length || !Array.isArray(veiculoIds) || !veiculoIds.length || veiculoIds.length > 20 || !veiculoIds.every(id) || new Set(veiculoIds).size !== veiculoIds.length || !pontoValido(origem) || !Number.isFinite(Date.parse(partida))) R.falhar('Confira tarefas, caminhões, origem e partida.');
+  const { ctrIds, veiculoIds, origem, partida, capacidade = 2 } = req.body;
+  if (!Array.isArray(ctrIds) || !ctrIds.length || ctrIds.length > 100 || !ctrIds.every(id) || new Set(ctrIds).size !== ctrIds.length || !Array.isArray(veiculoIds) || !veiculoIds.length || veiculoIds.length > 20 || !veiculoIds.every(id) || new Set(veiculoIds).size !== veiculoIds.length || !pontoValido(origem) || !Number.isFinite(Date.parse(partida))) R.falhar('Confira tarefas, caminhões, base e partida.');
   const ctrs = await Registro.find({ ...filtro(req, 'ctr'), _id: { $in: ctrIds } }).lean();
-  if (ctrs.length !== ctrIds.length || ctrs.some(c => !pontoValido(c.dados) || c.dados.retiradoEm || c.dados.canceladoEm)) R.falhar('Há tarefas indisponíveis ou sem coordenadas.');
+  if (ctrs.length !== ctrIds.length || ctrs.some(c => !pontoValido(c.dados) || c.dados.retiradoEm || c.dados.canceladoEm || c.dados.entregueEm && !c.dados.retiradaSolicitadaEm)) R.falhar('Há tarefas indisponíveis, sem retirada solicitada ou sem coordenadas.');
   const veiculos = await Veiculo.find({ ...escopo(req), _id: { $in: veiculoIds }, ativo: true }).select('placa').lean();
   if (veiculos.length !== veiculoIds.length) R.falhar('Caminhão indisponível.');
-  const ocupados = await Registro.find({ ...filtro(req, 'envio'), 'dados.estado': 'em_rota', 'dados.veiculoId': { $in: veiculoIds } }).select('dados.veiculoId').lean();
-  const grupos = veiculos.filter(v => !ocupados.some(r => r.dados.veiculoId === String(v._id))).map(v => ({ veiculoId: String(v._id), placa: v.placa, paradas: [], ultimo: origem }));
-  if (!grupos.length || grupos.length * 20 < ctrs.length) R.falhar('Não há caminhões livres suficientes para até 20 tarefas por rota.');
-  // Distribuição heurística: balanceia tarefas e proximidade. Não promete ótimo global nem calcula capacidade de carga.
-  for (const c of ctrs.sort((a, b) => String(a._id).localeCompare(String(b._id)))) {
-    const g = grupos.filter(g => g.paradas.length < 20).sort((a, b) => a.paradas.length - b.paradas.length || metrosEntre(a.ultimo, c.dados) - metrosEntre(b.ultimo, c.dados))[0];
-    g.paradas.push({ id: String(c._id), ...R.local(c.dados), destinatario: c.dados.clienteNome, endereco: c.dados.endereco, minutosServico: 10 }); g.ultimo = c.dados;
-  }
-  const rotas = [];
-  for (const g of grupos.filter(g => g.paradas.length)) rotas.push({ veiculoId: g.veiculoId, placa: g.placa, plano: await planejar({ paradas: g.paradas, origem, partida, retornar: true, velocidadeMedia: 30 }) });
-  resposta(res, { rotas, ocupados: ocupados.length, observacao: 'Sugestão por proximidade e quantidade de tarefas. Revise capacidade, restrições viárias e sequência de cheios/vazios antes do despacho.' });
+  const envios = await Registro.find({ ...filtro(req, 'envio'), 'dados.estado': 'em_rota' }).select('dados').lean();
+  const ocupados = envios.filter(e => veiculoIds.includes(e.dados.veiculoId));
+  const vinculados = new Set(envios.flatMap(e => e.dados.paradas.filter(p => !p.concluidaEm).map(p => p.ctrId)));
+  if (ctrIds.some(id => vinculados.has(id))) R.falhar('Uma tarefa já está em rota. Atualize a lista.', 409);
+  const livres = veiculos.filter(v => !ocupados.some(e => e.dados.veiculoId === String(v._id))).map(v => ({ veiculoId: String(v._id), placa: v.placa }));
+  const tarefas = ctrs.map(c => ({ id: String(c._id), ...R.local(c.dados), acao: c.dados.entregueEm ? 'retirar' : 'entregar', numero: c.dados.numero, conteinerNumero: c.dados.conteinerNumero, destinatario: c.dados.clienteNome, endereco: c.dados.endereco }));
+  resposta(res, { ...await otimizarFrota({ tarefas, veiculos: livres, origem, capacidade, partida }), ocupados: ocupados.length });
 }));
 router.post('/envios', tratar(async (req, res) => {
-  const { veiculoId, motoristaId, paradas } = req.body;
+  const { veiculoId, motoristaId, paradas, capacidade, origem } = req.body;
+  if (capacidade !== undefined && (!Number.isInteger(capacidade) || capacidade < 1 || capacidade > 10 || !pontoValido(origem))) R.falhar('Confira capacidade e base do roteiro.');
   if (!id(veiculoId) || !id(motoristaId) || !Array.isArray(paradas) || !paradas.length || paradas.length > 20 || new Set(paradas.map(p => p.ctrId)).size !== paradas.length) R.falhar('Informe caminhão, motorista e até 20 paradas distintas.');
   resposta(res, await transacao(async s => {
     if (!(await Veiculo.exists({ ...escopo(req), _id: veiculoId, ativo: true }).session(s)) || !(await Motorista.exists({ ...escopo(req), _id: motoristaId, status: 'ativo' }).session(s))) R.falhar('Caminhão ou motorista indisponível.');
@@ -242,14 +241,16 @@ router.post('/envios', tratar(async (req, res) => {
     await Veiculo.updateOne({ ...escopo(req), _id: veiculoId }, { $inc: { __v: 1 } }, { session: s });
     await Motorista.updateOne({ ...escopo(req), _id: motoristaId }, { $inc: { __v: 1 } }, { session: s });
     if (await Registro.exists({ ...filtro(req, 'envio'), 'dados.estado': 'em_rota', $or: [{ 'dados.veiculoId': veiculoId }, { 'dados.motoristaId': motoristaId }] }).session(s)) R.falhar('Caminhão ou motorista já está em rota.', 409);
+    const tarefas = [];
     for (const p of paradas) {
       const ctr = await obter(req, 'ctr', p.ctrId, s);
       if (!['entregar', 'retirar'].includes(p.acao) || ctr.dados.canceladoEm || ctr.dados.retiradoEm || (p.acao === 'entregar') === Boolean(ctr.dados.entregueEm)) R.falhar('Etapa incompatível com a situação do CTR.');
       if (await Registro.exists({ ...filtro(req, 'envio'), 'dados.estado': 'em_rota', 'dados.paradas': { $elemMatch: { ctrId: p.ctrId, concluidaEm: { $exists: false } } } }).session(s)) R.falhar('Já existe despacho para um dos CTRs.', 409);
+      tarefas.push({ id: String(ctr._id), acao: p.acao, ...R.local(ctr.dados), endereco: ctr.dados.endereco });
       const c = await obter(req, 'conteiner', ctr.dados.conteinerId, s);
-      await gravar(req, c, { ...c.dados, estado: p.acao === 'entregar' ? 'em_transito' : c.dados.estado }, 'despacho', s);
+      await gravar(req, c, { ...c.dados, estado: p.acao === 'entregar' && capacidade === undefined ? 'em_transito' : c.dados.estado }, 'despacho', s);
     }
-    return gravar(req, novo(req, 'envio', new mongoose.Types.ObjectId().toString()), { veiculoId, motoristaId, estado: 'em_rota', paradas: paradas.map(p => ({ ctrId: p.ctrId, acao: p.acao })), iniciadoEm: new Date().toISOString() }, 'despacho', s);
+    return gravar(req, novo(req, 'envio', new mongoose.Types.ObjectId().toString()), { veiculoId, motoristaId, estado: 'em_rota', paradas: capacidade === undefined ? paradas.map(p => ({ ctrId: p.ctrId, acao: p.acao })) : montarViagens(tarefas, origem, capacidade, true).map(p => ({ ...p, ...(p.acao !== 'base' ? { ctrId: p.id } : {}) })), ...(capacidade === undefined ? {} : { capacidade, origem }), iniciadoEm: new Date().toISOString() }, 'despacho', s);
   }));
 }));
 router.post('/envios/:id/concluir', tratar(async (req, res) => {
@@ -260,7 +261,18 @@ router.post('/envios/:id/concluir', tratar(async (req, res) => {
     const indice = envio.dados.paradas.findIndex(p => !p.concluidaEm);
     if (req.body.indice !== indice || indice < 0) R.falhar('Atualize a rota e conclua a próxima parada.', 409);
     const p = envio.dados.paradas[indice];
-    await movimentar(req, await obter(req, 'ctr', p.ctrId, s), p.acao, s, envio.dados);
+    if (p.acao === 'base') {
+      for (const ctrId of p.descarregarCtrIds) {
+        const ctr = await obter(req, 'ctr', ctrId, s), c = await obter(req, 'conteiner', ctr.dados.conteinerId, s);
+        if (!ctr.dados.retiradoEm || c.dados.ctrId !== ctrId || c.dados.estado !== 'em_transito') R.falhar('Confira os contêineres a descarregar na base.', 409);
+        await gravar(req, c, { ...c.dados, estado: 'na_base', carga: 'vazio', ctrId: null, latitude: null, longitude: null }, 'descarga_rota', s);
+      }
+      for (const ctrId of p.carregarCtrIds) {
+        const ctr = await obter(req, 'ctr', ctrId, s), c = await obter(req, 'conteiner', ctr.dados.conteinerId, s);
+        if (ctr.dados.entregueEm || ctr.dados.canceladoEm || c.dados.ctrId !== ctrId || c.dados.estado !== 'a_entregar') R.falhar('Confira os contêineres vazios reservados para carregar.', 409);
+        await gravar(req, c, { ...c.dados, estado: 'em_transito', carga: 'vazio' }, 'carga_rota', s);
+      }
+    } else await movimentar(req, await obter(req, 'ctr', p.ctrId, s), p.acao, s, envio.dados);
     const paradas = envio.dados.paradas.map((p, i) => i === indice ? { ...p, concluidaEm: new Date().toISOString(), por: req.user.nome } : p);
     return gravar(req, envio, { ...envio.dados, paradas, estado: paradas.every(p => p.concluidaEm) ? 'concluido' : 'em_rota' }, 'conclusao_parada', s);
   }));

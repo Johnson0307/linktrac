@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { useMarca } from '../../contexts/MarcaContext';
+import { useTema } from '../../contexts/TemaContext';
 import Icone from './Icone';
 import { EspacoAcoes } from './AcoesDaPagina';
 import { permiteRota } from '../../ajuda/acessos';
@@ -24,6 +25,7 @@ const cadastros = [
 export default function NavBar(){
  const {pathname}=useLocation(); const navigate=useNavigate(); const {user,logout,loading}=useAuth();
  const {marca,logo}=useMarca();
+ const {tema,alternarTema}=useTema();
  const [aberto,setAberto]=useState(false);
  useEffect(()=>{setAberto(false)},[pathname]);
  useEffect(()=>{if(!aberto)return undefined;const fechar=e=>{if(e.key==='Escape')setAberto(false)};window.addEventListener('keydown',fechar);return()=>window.removeEventListener('keydown',fechar)},[aberto]);
@@ -45,7 +47,7 @@ export default function NavBar(){
  <a className="pular-conteudo" href="#conteudo-principal">Ir para o conteúdo</a>
  {aberto&&<button className="sidebar-overlay" aria-label="Fechar navegação" onClick={()=>setAberto(false)}/>}
  <aside className={`app-sidebar ${aberto?'is-open':''}`} aria-label="Navegação da plataforma" id="navegacao-principal">
- <Link className="sidebar-brand" to="/" aria-label={marca.nome + ' — visão geral'}>{logo&&<img src={logo} alt={marca.padrao ? 'Linktrac — Rastreamento Veicular' : marca.nome}/>} {!marca.padrao&&<strong>{marca.nome}</strong>}</Link>
+ <Link className="sidebar-brand" to="/" aria-label={marca.nome + ' — visão geral'}>{logo&&<img src={logo} alt={marca.padrao ? 'Linktrac — Rastreamento Veicular' : marca.nome}/>} <strong>{marca.nome}</strong></Link>
  <div className="sidebar-caption">PLATAFORMA DE OPERAÇÕES</div>
  <nav className="sidebar-navigation" aria-label="Menu principal">{['Operação','Cadastros','Gestão','Relatórios','Administração','Ajuda'].map(grupo=>{
    const links=menu.filter(item=>item[3]===grupo);
@@ -64,6 +66,7 @@ export default function NavBar(){
  <div className="app-topbar"><button className="mobile-menu" aria-label="Abrir navegação" aria-expanded={aberto} aria-controls="navegacao-principal" onClick={()=>setAberto(!aberto)}><Icone nome="menu"/></button>
  <div className="topbar-location"><span>{marca.padrao ? 'Linktrac' : marca.nome} <b>/</b> Operações</span><h1>{titulo}</h1></div>
  <EspacoAcoes />
+ <button className="theme-toggle" onClick={alternarTema} aria-label={tema === 'escuro' ? 'Ativar tema claro' : 'Ativar tema escuro'} title="Alternar cores da plataforma">{tema === 'escuro' ? '☀' : '☾'}</button>
  <div className="topbar-account"><div className="account-avatar">{(user.nome||'L').trim().slice(0,1).toUpperCase()}</div><div className="account-info"><strong>{user.nome}</strong><span>{({admin:'Administrador',gestor:'Gestor',operador:'Operador',motorista:'Motorista'})[user.role]||'Conta da empresa'}</span></div><button className="logout-button" onClick={sair} aria-label="Sair da plataforma"><Icone nome="sair" tamanho={18}/><span>Sair</span></button></div></div>
  </>;
 }

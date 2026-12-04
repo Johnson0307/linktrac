@@ -103,6 +103,39 @@ async function main() {
     ok((await pedir('/historico/' + ctr.dados._id, undefined, 'b')).dados.length === 0, 'Auditoria privada');
     ok(await Auditoria.countDocuments({ clienteId: empresaA }) > 15, 'Auditoria registra ciclo completo');
     ok((await pedir('/ctrs/' + ctr2.dados._id + '/acao', { acao: 'cancelar' })).status === 200, 'Cancelamento preserva histórico e cancela título sem pagamento');
+
+    const novos = [];
+    for (let i = 0; i < 3; i++) {
+      const patrimonio = await pedir('/cadastros/conteiner', { numero: 'ROTA-' + i, capacidadeM3: 5 });
+      const ctr = await pedir('/ctrs', { ...ctrBody, numero: 'ROTA-CTR-' + i, conteinerId: patrimonio.dados._id, latitude: -15.80 - i / 100, longitude: -47.91, valorCentavos: 0 });
+      novos.push({ patrimonio: patrimonio.dados, ctr: ctr.dados });
+      if (i > 0) {
+        await pedir('/ctrs/' + ctr.dados._id + '/acao', { acao: 'entregar' });
+        await pedir('/ctrs/' + ctr.dados._id + '/acao', { acao: 'solicitar_retirada' });
+      }
+    }
+    const planoCarga = await pedir('/planejar-frota', { ctrIds: novos.map(n => n.ctr._id), veiculoIds: [String(veiculo._id)], origem: { latitude: -15.8, longitude: -47.9 }, capacidade: 1, partida: '2026-12-04T12:00:00Z' });
+    ok(planoCarga.status === 200, JSON.stringify(planoCarga));
+    const plano = planoCarga.dados.rotas[0].plano;
+    ok(plano.etapas.every(p => p.cheios + p.vazios <= 1), 'Capacidade respeitada');
+    ok(plano.etapas.filter(p => p.acao === 'base').length >= 3, 'Visitas intermediárias à base');
+    const envioCarga = await pedir('/envios', { veiculoId: String(veiculo._id), motoristaId: String(motorista._id), capacidade: 1, origem: plano.origem, paradas: plano.etapas.filter(p => p.acao !== 'base').map(p => ({ ctrId: p.id, acao: p.acao })) });
+    ok(envioCarga.status === 200, JSON.stringify(envioCarga));
+    ok(envioCarga.dados.dados.paradas.map(p => p.id).join() === plano.etapas.map(p => p.id).join(), 'Despacho preserva plano e bases');
+    ok((await Registro.findById(novos[0].patrimonio._id)).dados.estado === 'a_entregar', 'Reserva não é carga física antes da confirmação');
+    ok((await pedir('/envios/' + envioCarga.dados._id + '/concluir', { indice: 1 }, 'motorista')).status === 409, 'Não pula a carga inicial');
+    for (let i = 0; i < envioCarga.dados.dados.paradas.length; i++) {
+      const etapa = envioCarga.dados.dados.paradas[i];
+      const confirmado = await pedir('/envios/' + envioCarga.dados._id + '/concluir', { indice: i }, 'motorista');
+      ok(confirmado.status === 200, 'Confirma etapa ' + i + ' ' + JSON.stringify(confirmado));
+      if (etapa.acao === 'retirar') {
+        const p = novos.find(n => n.ctr._id === etapa.ctrId);
+        ok((await pedir('/conteineres/' + p.patrimonio._id + '/base', {})).status === 409, 'Descarga manual não fura sequência da rota');
+      }
+    }
+    ok((await Registro.findById(envioCarga.dados._id)).dados.estado === 'concluido', 'Rota termina na base');
+    ok((await Registro.findById(novos[0].patrimonio._id)).dados.estado === 'na_rua', 'Entregue permanece na rua');
+    ok((await Registro.findById(novos[1].patrimonio._id)).dados.estado === 'na_base' && (await Registro.findById(novos[2].patrimonio._id)).dados.estado === 'na_base', 'Coletados descarregados e liberados no estoque');
     console.log('CONTEINERES_OK ' + n + ' verificações em banco temporário local.');
   } finally {
     if (servidor) await new Promise(r => servidor.close(r));

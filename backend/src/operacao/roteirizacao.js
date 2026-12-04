@@ -65,7 +65,7 @@ async function obterRota(pontos, { detalhar = false, base } = {}) {
   if (detalhar && (trechos?.length !== pontos.length - 1 || !trechos.every(geometriaValida))) {
     throw new Error('Trechos da rota indisponíveis.');
   }
-  return { geometria, trechos, distancia: rota.distance, duracao: rota.duration };
+  return { geometria, trechos, distancia: rota.distance, duracao: rota.duration, pernas: rota.legs };
 }
 
 async function obterRotaTomTom(pontos, chave) {
@@ -197,4 +197,17 @@ async function planejar({ paradas, origem, partida, retornar, velocidadeMedia })
   };
 }
 
-module.exports = { pontoValido, passagensValidas, localizar, planejar, rotaEntrePontos };
+async function percorrerPontos(pontos) {
+  if (!Array.isArray(pontos) || pontos.length < 2 || pontos.length > 150 || !pontos.every(pontoValido)) throw new Error('Percurso inválido.');
+  const porRuas = Boolean(process.env.TMS_OSRM_URL?.trim());
+  if (!porRuas) return { porRuas: false, geometria: pontos.map(p => [p.longitude, p.latitude]), pernas: pontos.slice(1).map((p, i) => ({ distance: metrosEntre(pontos[i], p), duration: metrosEntre(pontos[i], p) * 3.6 / 30 })) };
+  const geometria = [], pernas = [];
+  // Divide trajetos longos sem perder retornos à base nem mudar a ordem de carga.
+  for (let i = 0; i < pontos.length - 1; i += 24) {
+    const grupo = pontos.slice(i, i + 25), rota = await obterRota(grupo);
+    if (!Array.isArray(rota.pernas) || rota.pernas.length !== grupo.length - 1 || rota.pernas.some(p => !numeroValido(p.distance) || !numeroValido(p.duration))) throw new Error('Tempos por trecho indisponíveis.');
+    geometria.push(...rota.geometria); pernas.push(...rota.pernas);
+  }
+  return { porRuas: true, geometria, pernas };
+}
+module.exports = { pontoValido, passagensValidas, localizar, planejar, rotaEntrePontos, percorrerPontos };

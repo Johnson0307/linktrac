@@ -1,4 +1,5 @@
 import AssistenteManutencao from './paginas/AssistenteManutencao';
+import { TemaProvider } from './contexts/TemaContext';
 
 import Historicos from './paginas/Historicos.jsx';
 import { lazy, Suspense } from 'react';
@@ -52,7 +53,7 @@ function Conteudo({ children }) {
 
 function App() {
   return (
-    <AuthProvider>
+    <TemaProvider><AuthProvider>
       <Router>
         <MarcaProvider>
         <FaixaProvider>
@@ -106,7 +107,7 @@ function App() {
         </FaixaProvider>
         </MarcaProvider>
       </Router>
-    </AuthProvider>
+    </AuthProvider></TemaProvider>
   );
 }
 
