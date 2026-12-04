@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 
 const permissoesIntegracao = {
+  'notas:receber': { nome: 'Enviar XML de NF-e e cancelamentos para conferência', modulo: 'entregas', alterar: true },
   'veiculos:ler': { nome: 'Listar veículos', modulo: 'veiculos' },
   'posicoes:ler': { nome: 'Consultar última posição e histórico', modulo: 'rastreamento' },
   'veiculos:editar': { nome: 'Atualizar marca, modelo, ano e cor', modulo: 'veiculos', alterar: true },

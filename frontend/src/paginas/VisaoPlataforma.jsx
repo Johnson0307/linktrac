@@ -29,6 +29,7 @@ const modulos = [
   {
     titulo: 'Rotas, entregas e contêineres',
     funcoes: [
+      ['Notas para roteirização', 'Caixa de entrada de NF-e modelo 55 por XML ou integração com emissor. Conferência, seleção, vínculo ao veículo e criação das paradas no TMS. Conexão do emissor e envio de cancelamentos dependem de configuração por empresa.'],
       ['Rotas editáveis', 'Marque partida e destino, arraste os pontos ou a linha para incluir até três passagens e compare com a rota recomendada.'],
       ['Rotas atribuídas', 'O gestor publica ou cancela uma rota para um veículo e motorista. Pelo celular, o motorista consulta a rota e pode abrir a navegação no Google Maps.'],
       ['Roteirização de entregas', 'Cadastro de paradas, importação de XML da NF-e e leitura de QR Code, código de barras ou etiqueta para localizar entregas cadastradas.'],

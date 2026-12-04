@@ -36,6 +36,7 @@ const TagsBle = lazy(() => import('./paginas/TagsBle'));
 const ResumoSemanal = lazy(() => import('./paginas/ResumoSemanal'));
 const Briefings = lazy(() => import('./paginas/Briefings'));
 const Tms = lazy(() => import('./paginas/Tms'));
+const NotasEntrada = lazy(() => import('./paginas/NotasEntrada'));
 const Conteineres = lazy(() => import('./paginas/Conteineres'));
 const MinhasRotas = lazy(() => import('./paginas/MinhasRotas'));
 const VisaoPlataforma = lazy(() => import('./paginas/VisaoPlataforma'));
@@ -64,6 +65,7 @@ function App() {
             <Route element={<ProtectedRoute />}>
               <Route path="/conteineres" element={<Suspense fallback={<p>Carregando contêineres...</p>}><Conteineres /></Suspense>} />
               <Route path="/tms" element={<Suspense fallback={<p>Carregando roteirização...</p>}><Tms /></Suspense>} />
+              <Route path="/notas-entrada" element={<Suspense fallback={<p>Carregando notas...</p>}><NotasEntrada /></Suspense>} />
               <Route path="/minhas-rotas" element={<Suspense fallback={<p>Carregando rotas...</p>}><MinhasRotas /></Suspense>} />
               <Route path="/tms/cargas" element={<CentralOperacao inicial="cargas" />} />
               <Route path="/manutencao-inteligente" element={<AssistenteManutencao />} />

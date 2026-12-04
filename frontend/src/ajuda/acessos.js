@@ -29,6 +29,7 @@ export function permiteRota(user, pathname) {
     '/mapa': 'rastreamento', '/rastreamento': 'rastreamento', '/veiculos': 'veiculos', '/motoristas': 'motoristas',
     '/relatorios': 'relatorios', '/resumo-semanal': 'relatorios', '/tms': 'entregas', '/tms/cargas': 'entregas', '/minhas-rotas': 'entregas',
     '/conteineres': 'entregas',
+    '/notas-entrada': 'entregas',
     '/manutencao': 'manutencao', '/manutencao-inteligente': 'manutencao', '/configuracoes': 'configuracoes',
     '/usuarios': 'usuarios', '/clientes': 'empresa',
   }[pathname];

@@ -1,6 +1,6 @@
 import AcoesDaPagina from '../componentes/layout/AcoesDaPagina';
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { permite } from '../ajuda/acessos';
 import api from '../api/api';
@@ -27,6 +27,9 @@ export default function Tms() {
 }
 
 function PainelTms({ gestor, podeAlterar }) {
+  const [params] = useSearchParams();
+  const veiculoSolicitado = params.get('veiculo');
+  const paradasSolicitadas = params.get('paradas') || '';
   const [opcoes, setOpcoes] = useState(opcoesIniciais);
   const [veiculoId, setVeiculoId] = useState('');
   const [erro, setErro] = useState('');
@@ -35,10 +38,11 @@ function PainelTms({ gestor, podeAlterar }) {
     api.get('/tms/opcoes').then(({ data }) => {
       if (!ativo) return;
       setOpcoes(data);
-      if (data.veiculos.length === 1) setVeiculoId(data.veiculos[0]._id);
+      if (data.veiculos.some(v => v._id === veiculoSolicitado)) setVeiculoId(veiculoSolicitado);
+      else if (data.veiculos.length === 1) setVeiculoId(data.veiculos[0]._id);
     }).catch(e => { if (ativo) setErro(mensagem(e)); });
     return () => { ativo = false; };
-  }, []);
+  }, [veiculoSolicitado]);
 
   return <div className="central-page">
     <AcoesDaPagina>
@@ -47,14 +51,15 @@ function PainelTms({ gestor, podeAlterar }) {
         {opcoes.veiculos.map(v => <option key={v._id} value={v._id}>{v.placa} — {v.marca} {v.modelo}</option>)}
       </select>
       {gestor && <Link to="/tms/cargas">Gestão de cargas</Link>}
+      {gestor && <Link to="/notas-entrada">Notas para roteirização</Link>}
     </AcoesDaPagina>
     {erro && <p role="alert">{erro}</p>}
     {!gestor && !opcoes.veiculos.length && !erro && <p>Os veículos vinculados e as entregas atribuídas aparecem aqui.</p>}
-    {veiculoId && <EntregasDoVeiculo key={veiculoId} veiculoId={veiculoId} opcoes={opcoes} gestor={gestor} podeAlterar={podeAlterar} />}
+    {veiculoId && <EntregasDoVeiculo key={veiculoId} veiculoId={veiculoId} opcoes={opcoes} gestor={gestor} podeAlterar={podeAlterar} iniciais={veiculoId === veiculoSolicitado ? paradasSolicitadas : ''} />}
   </div>;
 }
 
-function EntregasDoVeiculo({ veiculoId, opcoes, gestor, podeAlterar }) {
+function EntregasDoVeiculo({ veiculoId, opcoes, gestor, podeAlterar, iniciais }) {
   const [paradas, setParadas] = useState([]);
   const [carregando, setCarregando] = useState(true);
   const [selecionados, setSelecionados] = useState([]);
@@ -77,12 +82,12 @@ function EntregasDoVeiculo({ veiculoId, opcoes, gestor, podeAlterar }) {
     api.get('/tms/paradas', { params: { veiculoId } }).then(({ data }) => {
       if (!ativo) return;
       setParadas(data.dados);
-      setSelecionados(data.dados.slice(0, 50).map(p => p._id));
+      setSelecionados(data.dados.filter(p => !iniciais || iniciais.split(',').includes(p._id)).slice(0, 50).map(p => p._id));
       if (data.limitado) setAviso('A lista mostra as 200 paradas pendentes mais recentes deste veículo.');
     }).catch(e => { if (ativo) setErro(mensagem(e)); })
       .finally(() => { if (ativo) setCarregando(false); });
     return () => { ativo = false; };
-  }, [veiculoId]);
+  }, [veiculoId, iniciais]);
 
   function incluirNaRota(parada) {
     setParadas(atuais => atuais.some(p => p._id === parada._id)

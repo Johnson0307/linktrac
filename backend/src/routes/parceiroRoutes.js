@@ -121,5 +121,10 @@ router.patch('/veiculos/:id', autorizar('veiculos:editar'), tratar(async (req, r
   return res.json({ sucesso: true, dados: veiculo });
 }));
 
+const notasEntrada = require('../operacao/notasEntrada');
+router.post('/notas/receber', autorizar('notas:receber'), notasEntrada.lerJson, notasEntrada.tratar(async (req, res) => {
+  const parceiro = req.integracaoParceiro;
+  res.json({ sucesso: true, ...await notasEntrada.receber(parceiro.clienteId, req.body, `integracao:${parceiro.id}`) });
+}));
 router.use((_req, res) => falha(res, 404, 'Operação de integração não encontrada.'));
 module.exports = router;

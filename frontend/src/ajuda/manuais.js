@@ -159,6 +159,12 @@ export const manuais = {
     limites: ['Restrito à administração da empresa proprietária. Até 2.000 leituras por consulta e período máximo de 366 dias.', 'A exportação contém dados recebidos; não inventa combustível ou quilometragem.'],
     empresa: { passos: ['Cadastre o veículo e configure a integração na Central operacional.', 'Escolha apenas as colunas necessárias e confira o período antes de exportar.'], observacoes: ['O resumo financeiro fica na Central operacional e considera registros reais de abastecimento e manutenção.'] },
   },
+  notasEntrada: {
+    titulo: 'Notas para roteirização', objetivo: 'Receber NF-e do emissor, conferir os dados e escolher as entregas da rota.',
+    uso: ['Abra Notas para roteirização. Importe um XML ou peça à administração a conexão do emissor pela API.', 'Use Buscar e Situação. Abra Conferir nota, revise destinatário e endereço. Se for a nota desejada, clique em Conferir e selecionar para rota; caso contrário, volte à lista.', 'Escolha até 50 notas, o veículo e, se disponível, o motorista. Clique em Adicionar notas à roteirização. Na próxima tela, localize as paradas sem coordenadas e confira a sequência e o trajeto.'],
+    limites: ['Não emite notas nem consulta automaticamente a Receita/Sefaz. O emissor precisa enviar XML e cancelamentos. Cada sistema pode exigir um conector próprio.', 'Aceita NF-e modelo 55 de produção com protocolo e evento de cancelamento processado, até 500 KB por documento. NFS-e, NFC-e, PDF e simples chave de acesso não substituem o XML completo.', 'A estrutura e o protocolo informado são conferidos, sem verificação criptográfica da assinatura ou consulta fiscal externa. Importação não certifica a autenticidade fiscal.', 'O CNPJ da empresa precisa constar no XML. Cada empresa vê somente os próprios documentos. Reenvios idênticos não criam duplicatas; alterações na mesma chave são recusadas.', 'Cancelamentos recebidos impedem roteirização e cancelam paradas ainda abertas. Entregas já concluídas são preservadas e precisam de conferência operacional.'],
+    empresa: { passos: ['Em Clientes → Integrações, a administração gera uma chave restrita à empresa com notas:receber. Não reutilize chaves com permissões desnecessárias.', 'Configure o emissor para enviar JSON com xml e origem para POST /api/parceiros/v1/notas/receber, com Authorization: Bearer CHAVE. Consulte a documentação da API.', 'Teste com um XML autorizado e autorizado pela empresa. Cancelamentos precisam ser enviados pelo mesmo processo. Nenhuma conexão de emissor é ativada automaticamente.'] },
+  },
   conteineres: {
     titulo: 'Contêineres e locações', objetivo: 'Controlar patrimônio, CTRs, entregas, retiradas, despachos e financeiro das locações.',
     uso: ['Cadastre os clientes de locação e os contêineres na base. Abra Novo CTR para reservar um contêiner.', 'Informe endereço, ponto no mapa, valor, vencimento e prazo. Confirme a entrega ou despache a rota para um motorista.', 'Use Solicitar retirada e conclua a coleta. Após descarregar, registre o retorno vazio à base.', 'Consulte mapa, alertas e relatórios com período, motorista, caminhão e situação.'],
@@ -356,6 +362,7 @@ export const secaoPorRota = {
   '/': 'painel', '/dashboard': 'painel', '/mapa': 'painel', '/minhas-rotas': 'rotasMapa', '/rastreamento': 'rastreamento', '/veiculos': 'veiculos',
   '/pessoas': 'familia', '/pessoas/aparelho': 'familia', '/pessoas/verificacoes': 'familia', '/jornada': 'jornada', '/tags-ble': 'tagsBle', '/operacao': 'operacao', '/rastreadores': 'equipamentos', '/cameras': 'videotelemetria', '/motoristas': 'motoristas', '/relatorios': 'relatorios', '/tms': 'tms', '/configuracoes': 'configuracoes',
   '/monitoramento': 'monitoramento', '/agro': 'agro', '/conteineres': 'conteineres',
+  '/notas-entrada': 'notasEntrada',
   '/usuarios': 'usuarios', '/espelhamentos': 'espelhamentos', '/login': 'login', '/register': 'registro',
 };
 const moduloDeCadastro = {

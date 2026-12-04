@@ -39,6 +39,9 @@ module.exports = {
     },
   },
   paths: {
+    '/notas/receber': { post: { summary: 'Receber NF-e ou cancelamento do emissor', description: 'Requer notas:receber. Um XML por chamada, até 500 KB e 60 chamadas/minuto por empresa. NF-e modelo 55 de produção com protocolo; cancelamento procEventoNFe. CNPJ da empresa deve constar no XML. Reenvio idêntico é idempotente; XML diferente com mesma chave retorna 409. Não consulta a Sefaz nem verifica assinatura criptográfica.',
+      requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', required: ['xml', 'origem'], properties: { xml: { type: 'string' }, origem: { type: 'string', maxLength: 100 } } } } } },
+      responses: { 200: { description: 'Documento recebido para conferência (ou reenvio); cancelamento aplicado às paradas ainda abertas.' }, 409: { description: 'CNPJ ausente na empresa ou chave já recebida com outro XML' }, 429: { description: 'Limite de envio atingido' }, ...erros } } },
     '/veiculos': { get: { summary: 'Listar veículos próprios', description: 'Requer veiculos:ler. Envie proximo como apos para buscar a próxima página.',
       parameters: [limite(100), parametro('apos', 'query', id)], responses: {
         200: resposta('Lista paginada', lista(referencia('Veiculo')), id), ...erros,
