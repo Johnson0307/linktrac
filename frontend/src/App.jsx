@@ -41,6 +41,7 @@ const NotasEntrada = lazy(() => import('./paginas/NotasEntrada'));
 const Conteineres = lazy(() => import('./paginas/Conteineres'));
 const MinhasRotas = lazy(() => import('./paginas/MinhasRotas'));
 const VisaoPlataforma = lazy(() => import('./paginas/VisaoPlataforma'));
+const CamerasResidenciais = lazy(() => import('./paginas/CamerasResidenciais'));
 
 function Conteudo({ children }) {
   const { user } = useAuth();
@@ -86,6 +87,7 @@ function App() {
               <Route path="/jornada" element={<Suspense fallback={<p role="status">Carregando jornada...</p>}><Jornada /></Suspense>} />
               <Route path="/tags-ble" element={<Suspense fallback={<p role="status">Carregando tags...</p>}><TagsBle /></Suspense>} />
               <Route path="/cameras" element={<CadastroCameras />} />
+              <Route path="/cameras-residenciais" element={<Suspense fallback={<p role="status">Carregando câmeras…</p>}><CamerasResidenciais /></Suspense>} />
               <Route path="/motoristas" element={<Motoristas />} />
               <Route path="/manutencao" element={<Historicos inicial="manutencoes" />} />
               <Route path="/historicos" element={<Historicos />} />

@@ -13,6 +13,7 @@ export const moduloDaArea = area => ({
 })[area] || 'operacao';
 
 export function permiteRota(user, pathname) {
+  if (pathname === '/cameras-residenciais') return ['admin', 'gestor', 'operador'].includes(user?.role) && permite(user, 'camerasResidenciais');
   if (pathname === '/clientes' && user?.podeGerenciarCarteira) return true;
   if (pathname === '/operacao') return areasCentrais.some(modulo => permite(user, modulo));
   if (pathname === '/rastreadores' || pathname === '/cameras' || pathname === '/tags-ble') {

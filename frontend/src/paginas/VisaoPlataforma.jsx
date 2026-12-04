@@ -4,6 +4,14 @@ import './VisaoPlataforma.css';
 
 const modulos = [
   {
+    titulo: 'Câmeras residenciais e empresariais',
+    funcoes: [
+      ['Câmeras por imóvel', 'Cadastro independente de veículos, edição, ativação, canal, marca, modelo e retenção por câmera. Acesso por empresa e permissão própria.'],
+      ['Ao vivo e eventos', 'Reprodução de transmissão HTTPS/HLS compatível e recebimento de eventos e clipes por integração. A conexão depende do equipamento ou gravador e exige teste físico.'],
+      ['Gravações por evento', 'MP4/WebM de até 10 MB, retenção de 1 a 30 dias, cota por empresa, conferência e auditoria dos acessos. Sem gravação contínua ou detecção automática no servidor.'],
+    ],
+  },
+  {
     titulo: 'Mapa e rastreamento',
     funcoes: [
       ['Visão geral', 'Mapa da frota com última posição conhecida, veículos em movimento, veículos que precisam de atenção e serviços registrados.'],

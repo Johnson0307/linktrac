@@ -19,6 +19,11 @@ const manutencao = {
   },
 };
 export const manuais = {
+  camerasResidenciais: {
+    titulo: 'Câmeras residenciais e empresariais', objetivo: 'Acompanhar câmeras por imóvel e guardar gravações de eventos sem vínculo com veículos.',
+    uso: ['Abra Operação → Câmeras residenciais. Administradores e gestores com permissão de configuração usam Adicionar câmera.', 'Informe nome, local, marca, modelo, canal e retenção de 1 a 30 dias. O padrão é 7 dias. Cadastrar não conecta o aparelho automaticamente.', 'Após salvar, entregue ID e token ao integrador autorizado da câmera ou gravador, por canal seguro. O token é mostrado uma vez; renovar invalida o anterior.', 'Para assistir ao vivo, configure uma transmissão HLS por HTTPS fornecida pelo integrador e clique em Ver ao vivo. O navegador e o provedor precisam permitir a reprodução. RTSP/ONVIF exigem conversão por serviço ou gravador compatível.', 'Em Eventos e gravações, filtre câmera e tipo, assista aos clipes recebidos e registre a conferência. A gestão pode registrar eventos manuais e anexar clipes MP4/WebM de até 10 MB.', 'Histórico de acesso mostra as últimas 100 ações de configuração, visualização, gravação e conferência. A permissão do módulo é liberada separadamente pela administração para cada empresa.'],
+    limites: ['Versão inicial: não há detecção de movimento pelo servidor, captura RTSP automática nem gravação contínua. Eventos e vídeos precisam ser enviados por integração ou anexados pela equipe.', 'Não há homologação automática de marcas, acesso ao aplicativo privado do fabricante nem envio de avisos por WhatsApp neste módulo. A conexão física precisa ser validada com o modelo real.', 'Clipes expiram entre 1 e 30 dias do recebimento, limitados ao vencimento do evento; eventos ficam 30 dias e auditoria 180 dias. Consultas são bloqueadas após o vencimento; a remoção física ocorre na limpeza automática do banco. Backups seguem seu próprio ciclo restrito.', 'A cota inicial de gravações ativas é 1 GB por empresa, configurável no servidor. Novos clipes são recusados se a cota estiver cheia. Não há compra automática de espaço. Aumentar a retenção não prolonga clipes já recebidos; reduzi-la encurta os prazos existentes.', 'O cadastro ativo e o horário do último contato não garantem transmissão online. Não expõe a câmera na internet nem abre portas do imóvel. Use um integrador seguro com transmissão privada e acesso limitado. O conteúdo compatível depende dos codecs do navegador.'],
+  },
   familia: {
     titulo: 'Pessoas e família', objetivo: 'Acompanhar menores por localização compartilhada com o responsável verificado.',
     uso: ['Abra Pessoas e família e cadastre nome, nascimento e contato do responsável. A equipe precisa conferir identidade, maioridade e contato.', 'Adicione o menor, informe seu vínculo e leia o termo específico. O aceite fica associado à conta, ao menor, à versão, hash e horário do servidor; não é assinatura qualificada ICP-Brasil.', 'Solicite a conferência do vínculo à Linktrac. A declaração sozinha não aprova o cadastro. A análise precisa ser feita por outro administrador autorizado.', 'Após aprovação e autorização, use Adicionar ou trocar aparelho. O código expira em 15 minutos, serve uma vez e substitui o aparelho anterior.', 'No celular do menor, abra Página do aparelho (versão web) ou o aplicativo Linktrac Família instalado. Digite o código gerado pelo responsável e um nome livre, como Celular do João; não é telefone, IMEI nem senha. O app exige antes o aceite adicional em Autorizar aplicativo em segundo plano. No celular, toque em Iniciar compartilhamento e conceda as permissões. O responsável acompanha pela própria conta. WhatsApp não faz o rastreamento.', 'Consulte o mapa e até 500 posições recentes dentro de 14 dias. As consultas de localização são auditadas. Revogar interrompe o envio e remove as posições do banco ativo. Excluir cadastro também remove a identificação do menor.'],
@@ -359,6 +364,7 @@ export const manuais = {
   },
 };
 export const secaoPorRota = {
+  '/cameras-residenciais': 'camerasResidenciais',
   '/': 'painel', '/dashboard': 'painel', '/mapa': 'painel', '/minhas-rotas': 'rotasMapa', '/rastreamento': 'rastreamento', '/veiculos': 'veiculos',
   '/pessoas': 'familia', '/pessoas/aparelho': 'familia', '/pessoas/verificacoes': 'familia', '/jornada': 'jornada', '/tags-ble': 'tagsBle', '/operacao': 'operacao', '/rastreadores': 'equipamentos', '/cameras': 'videotelemetria', '/motoristas': 'motoristas', '/relatorios': 'relatorios', '/tms': 'tms', '/configuracoes': 'configuracoes',
   '/monitoramento': 'monitoramento', '/agro': 'agro', '/conteineres': 'conteineres',
@@ -366,6 +372,7 @@ export const secaoPorRota = {
   '/usuarios': 'usuarios', '/espelhamentos': 'espelhamentos', '/login': 'login', '/register': 'registro',
 };
 const moduloDeCadastro = {
+  camerasResidenciais: 'camerasResidenciais',
   veiculos: 'veiculos', rotasMapa: 'entregas', multas: 'operacao', monitoramento: 'operacao',
   familia: 'familia', jornada: 'operacao', tagsBle: 'equipamentos', chips: 'equipamentos', equipamentos: 'equipamentos', videotelemetria: 'equipamentos',
 };

@@ -1,0 +1,114 @@
+/* Exercita o módulo em MongoDB temporário, sem câmeras nem contas reais. */
+const assert = require('node:assert/strict'), fs = require('node:fs'), os = require('node:os'), path = require('node:path'), net = require('node:net');
+const { spawn } = require('node:child_process');
+const mongoose = require('mongoose'), express = require('express');
+const esperar = ms => new Promise(r => setTimeout(r, ms));
+async function main() {
+  const reserva = net.createServer().listen(0, '127.0.0.1'); await new Promise(r => reserva.once('listening', r));
+  const porta = reserva.address().port; await new Promise(r => reserva.close(r));
+  const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'prime-cameras-teste-'));
+  const mongo = spawn('C:/Program Files/MongoDB/Server/8.2/bin/mongod.exe', ['--dbpath', pasta, '--port', String(porta), '--bind_ip', '127.0.0.1', '--replSet', 'cameras_teste', '--logpath', path.join(pasta, 'mongo.log')], { windowsHide: true, stdio: 'ignore' });
+  let inicial, servidor, n = 0;
+  const ok = (cond, msg) => { assert.ok(cond, msg); n++; };
+  try {
+    const uri = `mongodb://127.0.0.1:${porta}/teste_cameras`;
+    for (let i = 0; i < 60; i++) { try { inicial = await mongoose.createConnection(uri + '?directConnection=true', { serverSelectionTimeoutMS: 200 }).asPromise(); break; } catch { await esperar(100); } }
+    assert.ok(inicial);
+    await inicial.db.admin().command({ replSetInitiate: { _id: 'cameras_teste', members: [{ _id: 0, host: `127.0.0.1:${porta}` }] } });
+    for (let i = 0; i < 100; i++) { if ((await inicial.db.admin().command({ hello: 1 })).isWritablePrimary) break; await esperar(100); }
+    await inicial.close(); inicial = null; await mongoose.connect(uri + '?replicaSet=cameras_teste&directConnection=true');
+    process.env.CAMERAS_CHAVE_CRIPTOGRAFIA = require('node:crypto').randomBytes(32).toString('hex'); process.env.CAMERAS_COTA_MB = '1';
+    const M = require('../src/operacao/camerasResidenciais'), Cliente = require('../src/models/Cliente');
+    const a = await Cliente.create({ nome: 'Casa teste A', slug: 'camera-a' }), b = await Cliente.create({ nome: 'Casa teste B', slug: 'camera-b' });
+    const oid = () => String(new mongoose.Types.ObjectId());
+    const users = { a: { id: oid(), clienteId: a._id, role: 'gestor' }, b: { id: oid(), clienteId: b._id, role: 'gestor' }, consulta: { id: oid(), clienteId: a._id, role: 'gestor', acessos: { camerasResidenciais: 'consulta' } }, operador: { id: oid(), clienteId: a._id, role: 'operador' }, motorista: { id: oid(), clienteId: a._id, role: 'motorista' } };
+    await Promise.all(Object.values(mongoose.models).map(m => m.init()));
+    const app = express(), json = express.json();
+    app.use((req, res, next) => { if (req.path.startsWith('/api/integracao/cameras-residenciais') || /\/eventos\/[a-f0-9]{24}\/clipe$/.test(req.path) || /^\/api\/cameras-residenciais\/[a-f0-9]{24}\/eventos$/.test(req.path)) return next(); return json(req, res, next); });
+    app.use((req, _res, next) => { req.user = users[req.get('x-test-user')]; next(); });
+    app.use('/api', require('../src/middlewares/acessosMiddleware').controlarAcessos);
+    app.use('/api/cameras-residenciais', M.web); app.use('/api/integracao/cameras-residenciais', M.aparelho);
+    app.use((err, _req, res, _next) => res.status(err.status || 500).json({ mensagem: 'Corpo inválido.' }));
+    servidor = app.listen(0, '127.0.0.1'); await new Promise(r => servidor.once('listening', r));
+    async function pedir(rota, body, user = 'a', metodo, headers = {}) {
+      const binario = Buffer.isBuffer(body);
+      const res = await fetch(`http://127.0.0.1:${servidor.address().port}${rota}`, { method: metodo || (body === undefined ? 'GET' : 'POST'), headers: { 'x-test-user': user, ...(body === undefined ? {} : { 'Content-Type': binario ? 'video/mp4' : 'application/json' }), ...headers }, ...(body === undefined ? {} : { body: binario ? body : JSON.stringify(body) }) });
+      if (res.headers.get('content-type')?.startsWith('video/')) return { status: res.status, buffer: Buffer.from(await res.arrayBuffer()), cache: res.headers.get('cache-control') };
+      return { status: res.status, ...(await res.json()), cache: res.headers.get('cache-control') };
+    }
+    const web = (rota, body, user, method) => pedir('/api/cameras-residenciais' + rota, body, user, method);
+    const gateway = (rota, body, c) => pedir('/api/integracao/cameras-residenciais' + rota, body, 'visitante', undefined, c ? { 'x-camera-id': c.id, 'x-camera-token': c.token } : {});
+    const cadastro = { nome: 'Portão', local: 'Imóvel sintético', ambiente: 'externo', canal: 1, retencaoDias: 7, ativo: true, urlAoVivo: 'https://video.example/live.m3u8?assinatura=privada' };
+    ok((await web('/', undefined, 'visitante')).status === 401, 'Anônimo negado');
+    ok((await web('/', undefined, 'motorista')).status === 403, 'Motorista negado');
+    await Cliente.updateOne({ _id: a._id }, { $set: { acessos: { camerasResidenciais: 'consulta' } } });
+    ok((await web('/', cadastro, 'consulta')).status === 403, 'Consulta não cadastra');
+    await Cliente.updateOne({ _id: a._id }, { $unset: { acessos: 1 } });
+    ok((await web('/', cadastro, 'operador')).status === 403, 'Operador não cadastra');
+    const criado = await web('/', cadastro); ok(criado.status === 201, 'Cadastro ' + JSON.stringify(criado)); const cam = criado.dados;
+    const criadoB = await web('/', cadastro, 'b'); const camB = criadoB.dados;
+    let lista = await web('/'); const c = lista.dados.cameras[0];
+    ok(c._id === cam.id && !('tokenHash' in c) && !('transmissao' in c), 'Lista não expõe segredos');
+    ok((await M.Camera.findById(cam.id).select('+tokenHash +transmissao')).transmissao !== cadastro.urlAoVivo, 'URL criptografada');
+    ok((await web('/' + cam.id + '/ao-vivo', undefined, 'b')).status === 404, 'Transmissão privada');
+    const vivo = await web('/' + cam.id + '/ao-vivo', undefined, 'consulta'); ok(vivo.dados.url === cadastro.urlAoVivo && vivo.cache.includes('no-store'), 'Ao vivo autorizado sem cache');
+    ok((await gateway('/heartbeat', {})).status === 401, 'Integração exige credencial');
+    ok((await gateway('/heartbeat', {}, cam)).status === 200, 'Heartbeat autenticado');
+    ok((await M.Camera.findById(cam.id)).ultimaRecepcao instanceof Date, 'Última recepção real');
+    const ev = { mensagemId: 'teste-1', tipo: 'movimento', dataHora: new Date().toISOString() };
+    const recebido = await gateway('/eventos', ev, cam); ok(recebido.status === 201, 'Evento ' + JSON.stringify(recebido));
+    const eid = recebido.dados._id;
+    ok((await gateway('/eventos', ev, cam)).dados._id === eid, 'Reenvio idempotente');
+    ok((await gateway('/eventos', { ...ev, tipo: 'intrusao' }, cam)).status === 409, 'Reutilização conflitante negada');
+    ok((await gateway('/eventos', { ...ev, mensagemId: 'velho', dataHora: '2020-01-01T00:00:00Z' }, cam)).status === 400, 'Evento antigo negado');
+    const video = Buffer.alloc(700000, 7); video.write('ftyp', 4);
+    ok((await gateway('/eventos/' + eid + '/clipe', video, camB)).status === 404, 'Gateway não grava na câmera alheia');
+    ok((await gateway('/eventos/' + eid + '/clipe', video, cam)).status === 200, 'Recebe vídeo');
+    ok((await gateway('/eventos/' + eid + '/clipe', video, cam)).dados.repetido === true, 'Reenvio de clipe sem duplicação');
+    const diferente = Buffer.from(video); diferente[50] = 0;
+    ok((await gateway('/eventos/' + eid + '/clipe', diferente, cam)).status === 409, 'Outro clipe não sobrescreve');
+    const download = await web('/eventos/' + eid + '/clipe', undefined, 'consulta');
+    ok(download.status === 200 && download.buffer.equals(video) && download.cache.includes('no-store'), 'Download exato e privado');
+    ok((await web('/eventos/' + eid + '/clipe', undefined, 'b')).status === 404, 'Download de outra empresa negado');
+    ok((await web('/eventos/listar', undefined, 'b')).dados.length === 0, 'Eventos separados por empresa');
+    await Cliente.updateOne({ _id: a._id }, { $set: { acessos: { camerasResidenciais: 'consulta' } } });
+    ok((await web('/eventos/' + eid + '/ciente', { observacao: 'Conferido' }, 'consulta')).status === 403, 'Consulta não altera conferência');
+    await Cliente.updateOne({ _id: a._id }, { $unset: { acessos: 1 } });
+    ok((await web('/eventos/' + eid + '/ciente', { observacao: 'Sem risco no teste' })).status === 200, 'Conferência registrada');
+    ok((await web('/eventos/' + eid + '/ciente', { observacao: 'Repetido' })).status === 409, 'Conferência não sobrescrita');
+    ok((await web('/auditoria/listar', undefined, 'operador')).status === 403, 'Auditoria restrita');
+    ok(!JSON.stringify((await web('/auditoria/listar')).dados).includes('assinatura=privada'), 'Auditoria sem URL');
+    let edit = { ...cadastro, urlAoVivo: '', revisao: c.revisao, retencaoDias: 1 };
+    ok((await web('/' + cam.id, edit, 'a', 'PUT')).status === 200, 'Edição de retenção');
+    ok((await M.Clipe.findById(eid)).expiraEm < new Date(Date.now() + 2 * 86400000), 'Retenção encurtada nos clipes existentes');
+    ok((await web('/' + cam.id, edit, 'a', 'PUT')).status === 409, 'Edição concorrente protegida');
+    await M.Clipe.updateOne({ _id: eid }, { $set: { expiraEm: new Date(Date.now() - 1000) } });
+    ok((await web('/eventos/' + eid + '/clipe')).status === 404, 'Expirado inacessível antes da limpeza TTL');
+    ok((await web('/eventos/listar')).dados[0].clipe === null, 'Expirado ausente da lista');
+    await M.Clipe.deleteOne({ _id: eid });
+    ok((await gateway('/eventos/' + eid + '/clipe', video, cam)).status === 410, 'Reenvio não renova clipe expirado');
+    const novo = await web('/' + cam.id + '/token', {});
+    ok((await gateway('/heartbeat', {}, cam)).status === 401, 'Token antigo revogado'); cam.token = novo.dados.token;
+    ok((await gateway('/heartbeat', {}, cam)).status === 200, 'Token renovado funciona');
+    await Cliente.updateOne({ _id: a._id }, { $set: { acessos: {} } });
+    ok((await gateway('/heartbeat', {}, cam)).status === 403, 'Permissão retirada bloqueia gateway');
+    await Cliente.updateOne({ _id: a._id }, { $unset: { acessos: 1 } });
+    const camQ = (await web('/', cadastro)).dados;
+    const e1 = (await gateway('/eventos', { ...ev, mensagemId: 'q1' }, camQ)).dados, e2 = (await gateway('/eventos', { ...ev, mensagemId: 'q2' }, camQ)).dados;
+    const concorrentes = await Promise.all([gateway('/eventos/' + e1._id + '/clipe', video, camQ), gateway('/eventos/' + e2._id + '/clipe', video, camQ)]);
+    ok(concorrentes.filter(r => r.status === 200).length === 1 && concorrentes.filter(r => r.status === 409).length === 1, 'Cota serializada sem ultrapassar por concorrência');
+    ok((await web('/')).dados.usoBytes === video.length, 'Uso contabiliza bytes ativos');
+    const q = await M.Camera.findById(camQ.id).lean();
+    ok((await web('/' + camQ.id, { ...cadastro, revisao: q.revisao, ativo: false, urlAoVivo: '' }, 'a', 'PUT')).status === 200, 'Desativa câmera');
+    ok((await gateway('/heartbeat', {}, camQ)).status === 401, 'Desativada não envia');
+    ok((await web('/' + camQ.id + '/ao-vivo')).status === 409, 'Desativada não abre ao vivo');
+    await Cliente.updateOne({ _id: a._id }, { $set: { ativo: false } });
+    ok((await gateway('/heartbeat', {}, cam)).status === 403 && (await web('/')).status === 403, 'Empresa inativa bloqueada');
+    console.log('CAMERAS_OK ' + n + ' verificações em banco temporário local.');
+  } finally {
+    if (servidor) await new Promise(r => servidor.close(r)); await inicial?.close(); await mongoose.disconnect(); mongo.kill(); await esperar(700);
+    const alvo = path.resolve(pasta), raiz = path.resolve(os.tmpdir()) + path.sep;
+    assert.ok(alvo.startsWith(raiz) && path.basename(alvo).startsWith('prime-cameras-teste-')); fs.rmSync(alvo, { recursive: true, force: true });
+  }
+}
+main().catch(e => { console.error(e); process.exitCode = 1; });

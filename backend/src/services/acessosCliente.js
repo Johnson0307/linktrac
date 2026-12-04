@@ -1,4 +1,5 @@
 const modulos = [
+  { id: 'camerasResidenciais', nome: 'Câmeras residenciais e gravações por evento', edita: true },
   { id: 'rastreamento', nome: 'Mapa, rastreamento e histórico de posições' },
   { id: 'veiculos', nome: 'Cadastro de veículos', edita: true },
   { id: 'familia', nome: 'Pessoas e família (cadastros da própria conta)', edita: true },
@@ -57,6 +58,7 @@ function regraApi(caminho, metodo) {
   if (grupo === 'relatorios') return { modulos: leitura || metodo === 'POST' && ['consultar', 'csv', 'trajeto'].includes(area) ? ['relatorios'] : [] };
   if (grupo === 'tms') return { modulos: ['entregas'], alterar: !leitura && !['rota', 'localizar'].includes(area) };
   if (grupo === 'notas-entrada') return { modulos: ['entregas'], alterar: !leitura };
+  if (grupo === 'cameras-residenciais') return { modulos: ['camerasResidenciais'], alterar: !leitura };
   if (grupo === 'conteineres') return { modulos: ['entregas'], alterar: !leitura && !['planejar', 'planejar-frota', 'localizar'].includes(area) && !(area === 'importar' && item === 'previa') };
   if (grupo === 'operacao') {
     if (['opcoes', 'catalogo'].includes(area) && leitura) return { modulos: operacionais };
