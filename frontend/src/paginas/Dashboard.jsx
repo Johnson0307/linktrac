@@ -40,7 +40,7 @@ export default function Dashboard({ somenteMapa = false }){
     } finally {
       if(!controle.signal.aborted) {
         setCarregando(false);
-        if(acompanhar) timer=setTimeout(verificar,5000);
+        timer=setTimeout(verificar,5000);
       }
     }
   }
@@ -50,7 +50,7 @@ export default function Dashboard({ somenteMapa = false }){
   }
   consultar();
   return()=>{ controle.abort(); clearTimeout(timer); };
- },[user?.clienteId,versao,podeVerMapa,acompanhar]);
+ },[user?.clienteId,versao,podeVerMapa]);
  if(!podeVerMapa)return <div className="dashboard-page">
    {!somenteMapa && <AcoesDaPagina><Link to="/visao-plataforma">Visão geral da plataforma</Link></AcoesDaPagina>}
    <p>Bem-vindo, {user?.nome}. Use o menu para abrir as funções disponíveis para sua empresa.</p>

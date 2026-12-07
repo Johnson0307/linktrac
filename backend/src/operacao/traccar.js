@@ -1,8 +1,13 @@
 const converterTraccar = (body, codigoExterno, { aceitarAlarmeSemGps = false, aceitarComunicacaoSemPosicao = false } = {}) => {
   const p = body?.position; const device = body?.device;
   if (!p || !device || !codigoExterno || String(device.uniqueId) !== codigoExterno) throw new Error('Identificador externo não corresponde ao equipamento cadastrado.');
-  const comunicacao = aceitarComunicacaoSemPosicao && p.id === 0;
-  if (!Number.isSafeInteger(p.id) || (p.id < 1 && !comunicacao) || typeof p.fixTime !== 'string' || !Number.isFinite(Date.parse(p.fixTime))) throw new Error('Posição Traccar sem identificador ou horário válido.');
+  const encaminhamentoSemId = aceitarComunicacaoSemPosicao && p.id === 0;
+  const coordenadasValidas = p.valid === true
+    && Number.isFinite(p.latitude) && Math.abs(p.latitude) <= 90
+    && Number.isFinite(p.longitude) && Math.abs(p.longitude) <= 180
+    && (p.latitude !== 0 || p.longitude !== 0);
+  const comunicacao = encaminhamentoSemId && !coordenadasValidas;
+  if (!Number.isSafeInteger(p.id) || (p.id < 1 && !encaminhamentoSemId) || typeof p.fixTime !== 'string' || !Number.isFinite(Date.parse(p.fixTime))) throw new Error('Posição Traccar sem identificador ou horário válido.');
   const a = p.attributes || {}; const t = {};
   if (typeof a.driverUniqueId === 'string' && a.driverUniqueId.length <= 80) t.identificadorMotorista = a.driverUniqueId;
   const alarmes = typeof a.alarm === 'string' ? a.alarm.split(',').map(valor => valor.trim()) : [];
@@ -35,7 +40,9 @@ const converterTraccar = (body, codigoExterno, { aceitarAlarmeSemGps = false, ac
   if (typeof a.driverUniqueId === 'string') t.identificadorMotorista = a.driverUniqueId;
   const direcao = { hardBraking: 'frenagem', hardAcceleration: 'aceleracao', hardCornering: 'curva' };
   if (direcao[a.alarm]) t.eventosDirecao = [direcao[a.alarm]];
-  return { mensagemId: `traccar:${p.id}:${Date.parse(p.fixTime)}`, dataHora,
+  return { mensagemId: encaminhamentoSemId
+      ? `traccar:0:${Date.parse(p.fixTime)}:${p.latitude}:${p.longitude}`
+      : `traccar:${p.id}:${Date.parse(p.fixTime)}`, dataHora,
     ...(typeof t.alimentacaoExterna === 'boolean' ? { dataHoraAlimentacao, corteAlimentacao: corteAlimentacao && !restaurada } : {}),
     latitude: p.latitude, longitude: p.longitude,
     ...(typeof p.speed === 'number' ? { velocidade: Math.round(p.speed * 1.852 * 100) / 100 } : {}), ignicao: typeof a.ignition === 'boolean' ? a.ignition : null, telemetria: t };
