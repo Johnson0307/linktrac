@@ -35,6 +35,9 @@ export function PreviaIconeMapa({ icone, padrao }) {
 export default function SeletorIconeMapa({ valor, alterar, grupo = 'veiculo', bloquear }) {
   const lugar = grupo === 'lugar';
   const catalogo = lugar ? lugaresMapa : veiculosMapa;
+  const [busca, setBusca] = useState('');
+  const normalizar = texto => texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const modelos = Object.entries(catalogo).filter(([, [, nome]]) => normalizar(nome).includes(normalizar(busca)));
   const [erro, setErro] = useState('');
   const [lendo, setLendo] = useState(false);
   const leitura = useRef(0);
@@ -69,17 +72,31 @@ export default function SeletorIconeMapa({ valor, alterar, grupo = 'veiculo', bl
         }}>
           {!lugar && <option value="">Ícone padrão</option>}
           {Object.entries(catalogo).map(([tipo, [simbolo, nome]]) =>
-            <option value={tipo} key={tipo}>{simbolo} {nome}</option>)}
+            <option value={tipo} key={tipo}>{lugar ? simbolo + " " : ""}{nome}</option>)}
           {valor?.tipo === 'personalizado' && <option value="personalizado" disabled>Imagem personalizada</option>}
         </select>
       </label>
+      {!lugar && <div className="catalogo-icones-frota">
+        <label>Buscar modelo
+          <input type="search" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Ex.: caminhão, trator…" />
+        </label>
+        <div className="catalogo-icones-grade">
+          {modelos.map(([tipo, [, nome]]) => <button key={tipo} type="button" disabled={lendo}
+            aria-pressed={valor?.tipo === tipo} onClick={() => { setErro(''); alterar({ tipo }); }}>
+            <PreviaIconeMapa icone={{ tipo }} /><span>{nome}</span>
+          </button>)}
+          {!modelos.length && <p>Nenhum modelo encontrado. Adicione uma imagem personalizada abaixo.</p>}
+        </div>
+      </div>}
       <div className="seletor-icone-acoes">
+        {!lugar && <a href="https://thridy.com/category/transportation" target="_blank" rel="noopener noreferrer">Mais modelos transparentes (Thridy)</a>}
         <a href={`https://www.google.com/search?tbm=isch&q=${encodeURIComponent(consulta)}`} target="_blank" rel="noopener noreferrer">Buscar ícone na internet</a>
         <label className="seletor-icone-upload">
           Adicionar imagem
           <input type="file" accept="image/png,image/jpeg,image/webp" disabled={lendo} onChange={carregar} />
         </label>
       </div>
+      {!lugar && <small>Para imagens de catálogos externos, respeite a licença e os créditos exigidos. O upload aceita PNG e WebP transparentes.</small>}
       {lendo && <p role="status">Preparando a imagem…</p>}
       {erro && <p role="alert">{erro}</p>}
     </div>

@@ -1,7 +1,8 @@
 const mongoose = require('mongoose');
 
 const veiculos = ['carro', 'caminhonete', 'caminhao', 'carreta', 'van', 'onibus', 'moto', 'bicicleta',
-  'trator', 'escavadeira', 'empilhadeira', 'guindaste', 'equipamento', 'embarcacao', 'ambulancia', 'bombeiros'];
+  'trator', 'escavadeira', 'pa-carregadeira', 'empilhadeira', 'guindaste', 'equipamento', 'embarcacao', 'ambulancia', 'bombeiros',
+  'hatch', 'suv', 'esportivo', 'taxi', 'viatura', 'betoneira', 'basculante', 'tanque', 'prancha', 'porta-conteiner', 'colheitadeira', 'pulverizador', 'retroescavadeira', 'motoniveladora', 'bulldozer', 'compactador', 'plataforma-elevatoria', 'manipulador', 'helicoptero', 'drone'];
 const lugares = ['casa', 'empresa', 'igreja', 'escola', 'hospital', 'posto', 'garagem', 'deposito', 'obra', 'referencia'];
 const padroes = { veiculo: veiculos, lugar: lugares };
 const maximoBytes = 16 * 1024;

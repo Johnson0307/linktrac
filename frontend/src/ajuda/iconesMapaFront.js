@@ -3,9 +3,32 @@ export const veiculosMapa = {
   carreta: ['🚛', 'Carreta'], van: ['🚐', 'Van'], onibus: ['🚌', 'Ônibus'],
   moto: ['🏍️', 'Moto'], bicicleta: ['🚲', 'Bicicleta'], trator: ['🚜', 'Trator'],
   escavadeira: ['🚧', 'Escavadeira'], empilhadeira: ['📦', 'Empilhadeira'], guindaste: ['🏗️', 'Guindaste'],
+  'pa-carregadeira': ['🚜', 'Pá carregadeira'],
+  'hatch': ['🚘', 'Hatchback'],
+  'suv': ['🚘', 'SUV'],
+  'esportivo': ['🚘', 'Carro esportivo'],
+  'taxi': ['🚘', 'Táxi'],
+  'viatura': ['🚘', 'Viatura policial'],
+  'betoneira': ['🚘', 'Caminhão betoneira'],
+  'basculante': ['🚘', 'Caminhão basculante'],
+  'tanque': ['🚘', 'Caminhão tanque'],
+  'prancha': ['🚘', 'Caminhão plataforma'],
+  'porta-conteiner': ['🚘', 'Caminhão porta-contêiner'],
+  'colheitadeira': ['🚘', 'Colheitadeira'],
+  'pulverizador': ['🚘', 'Pulverizador agrícola'],
+  'retroescavadeira': ['🚘', 'Retroescavadeira'],
+  'motoniveladora': ['🚘', 'Motoniveladora'],
+  'bulldozer': ['🚘', 'Trator de esteira'],
+  'compactador': ['🚘', 'Rolo compactador'],
+  'plataforma-elevatoria': ['🚘', 'Plataforma elevatória'],
+  'manipulador': ['🚘', 'Manipulador telescópico'],
+  'helicoptero': ['🚘', 'Helicóptero'],
+  'drone': ['🚘', 'Drone'],
   equipamento: ['⚙️', 'Máquina ou equipamento'], embarcacao: ['🚤', 'Embarcação'],
   ambulancia: ['🚑', 'Ambulância'], bombeiros: ['🚒', 'Caminhão de bombeiros'],
 };
+
+const iconesRealistas = new Set(Object.keys(veiculosMapa));
 
 export const lugaresMapa = {
   casa: ['🏠', 'Casa'], empresa: ['🏢', 'Empresa'], igreja: ['⛪', 'Igreja'],
@@ -21,6 +44,10 @@ export function dadosIconeMapa(icone, padrao = 'caminhao') {
   const tipo = icone?.tipo;
   const [simbolo, nome] = (Object.hasOwn(veiculosMapa, tipo) && veiculosMapa[tipo])
     || (Object.hasOwn(lugaresMapa, tipo) && lugaresMapa[tipo]) || veiculosMapa[padrao] || lugaresMapa[padrao];
+  const escolhido = Object.hasOwn(veiculosMapa, tipo) ? tipo : Object.hasOwn(lugaresMapa, tipo) ? tipo : padrao;
+  if (iconesRealistas.has(escolhido)) {
+    return { simbolo, nome, imagem: `/icones-veiculos/${escolhido}.webp` };
+  }
   return { simbolo, nome };
 }
 
