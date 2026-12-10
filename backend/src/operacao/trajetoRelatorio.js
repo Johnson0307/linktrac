@@ -17,6 +17,7 @@ const valido = p => p.fonte !== 'simulado' && p.status !== 'Sem sinal' && p.data
   Number.isFinite(p.longitude) && Math.abs(p.longitude) <= 180;
 
 function medirTrajeto(posicoes) {
+  posicoes = require('../services/fonteTrajeto').selecionarFonte(posicoes).posicoes;
   let pontosValidos = 0;
   let descartados = 0;
   let interrupcoes = 0;
@@ -80,7 +81,7 @@ async function consultarTrajeto(clienteId, body) {
   if (simulado(veiculo)) falha(422, 'Selecione um veículo real para emitir este relatório.');
   const dados = await require('../services/historicoArquivo').consultarHistorico(Localizacao, { veiculoId, dataHora: { $gte: new Date(inicio), $lte: new Date(fim) },
     fonte: { $ne: 'simulado' },
-  }, { campos: 'latitude longitude status dataHora fonte', ordem: 1, limite: limitePontos + 1, maxTimeMS: 12000 });
+  }, { campos: 'latitude longitude status dataHora fonte velocidade +dispositivoId', ordem: 1, limite: limitePontos + 1, maxTimeMS: 12000 });
   if (dados.length > limitePontos) falha(422, 'O período tem mais de 50 mil posições. Reduza o intervalo para gerar o relatório completo.');
   const { resumo, trechos } = medirTrajeto(dados);
   return { resumo: { ...resumo, placa: veiculo.placa, circuito: circuito.trim(), inicio, fim }, trechos };

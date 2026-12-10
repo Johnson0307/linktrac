@@ -7,6 +7,7 @@ const { Registro } = require('../operacao/modelos');
 const { consultarHistorico } = require('../services/historicoArquivo');
 const dadosDeConsulta = (p, clienteId, veiculo) => {
   const obj = p.toObject ? p.toObject() : { ...p };
+  delete obj.dispositivoId;
   if (obj.telemetria) {
     obj.telemetria = { ...obj.telemetria };
     delete obj.telemetria.identificadorMotorista;
@@ -41,7 +42,7 @@ exports.consultarHistorico = async (req, res) => {
     const veiculo = veiculos[0];
     const agora = new Date().toISOString();
     const [registros, cercas] = await Promise.all([
-      consultarHistorico(Localizacao, filtro, { limite: limite + 1 }),
+      consultarHistorico(Localizacao, filtro, { limite: limite + 1, campos: '+dispositivoId' }),
       String(veiculo.clienteId) === String(req.user.clienteId) ? Registro.find({
         clienteId: req.user.clienteId, tipo: 'cercas', 'dados.veiculoId': String(veiculo._id), 'dados.ativo': true,
         $and: [
@@ -50,9 +51,10 @@ exports.consultarHistorico = async (req, res) => {
         ],
       }).select('dados.nome dados.latitude dados.longitude dados.raioMetros -_id').sort({ createdAt: -1 }).limit(500).lean() : [],
     ]);
-    const posicoes = registros.slice(0, limite).reverse().map((p) => dadosDeConsulta(p, req.user.clienteId, veiculo));
+    const selecionadas = require('../services/fonteTrajeto').selecionarFonte(registros.slice(0, limite));
+    const posicoes = selecionadas.posicoes.reverse().map((p) => dadosDeConsulta(p, req.user.clienteId, veiculo));
     return res.json({ sucesso: true, dados: posicoes, quantidade: posicoes.length, limite,
-      limitado: registros.length > limite, atividade: resumirAtividade(posicoes), cercas: cercas.map(c => c.dados) });
+      limitado: registros.length > limite, fontesSeparadas: selecionadas.multiplas, atividade: resumirAtividade(posicoes), cercas: cercas.map(c => c.dados) });
   } catch (e) {
     if (e.code === 'ARQUIVO_HISTORICO_INDISPONIVEL') return res.status(e.status).json({ sucesso: false, mensagem: e.message });
     return res.status(500).json({ sucesso: false, mensagem: 'Não foi possível consultar o histórico.' });

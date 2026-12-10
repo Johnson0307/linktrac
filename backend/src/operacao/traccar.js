@@ -39,7 +39,8 @@ const converterTraccar = (body, codigoExterno, { aceitarAlarmeSemGps = false, ac
   if (typeof a.door === 'boolean') t.portaAberta = a.door;
   if (typeof a.driverUniqueId === 'string') t.identificadorMotorista = a.driverUniqueId;
   const direcao = { hardBraking: 'frenagem', hardAcceleration: 'aceleracao', hardCornering: 'curva' };
-  if (direcao[a.alarm]) t.eventosDirecao = [direcao[a.alarm]];
+  const eventos = [...new Set(alarmes.filter(alarme => Object.hasOwn(direcao, alarme)).map(alarme => direcao[alarme]))];
+  if (eventos.length) t.eventosDirecao = eventos;
   return { mensagemId: encaminhamentoSemId
       ? `traccar:0:${Date.parse(p.fixTime)}:${p.latitude}:${p.longitude}`
       : `traccar:${p.id}:${Date.parse(p.fixTime)}`, dataHora,

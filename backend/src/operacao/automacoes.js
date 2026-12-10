@@ -44,7 +44,7 @@ async function avaliarMovimentoSemIgnicao(veiculo, posicao) {
 }
 
 const processarPosicao = async (veiculo, posicao) => {
-  const anterior = await Localizacao.findOne({ veiculoId: veiculo._id, _id: { $ne: posicao._id } }).sort({ dataHora: -1, _id: -1 }).lean();
+  const anterior = await Localizacao.findOne({ veiculoId: veiculo._id, dispositivoId: posicao.dispositivoId || null, _id: { $ne: posicao._id } }).sort({ dataHora: -1, _id: -1 }).lean();
   if (Date.now() - new Date(posicao.dataHora) > 5 * 60000 || (anterior && new Date(anterior.dataHora) >= new Date(posicao.dataHora))) return;
   await avaliarMovimentoSemIgnicao(veiculo, posicao);
   const config = await obterConfig(veiculo.clienteId);

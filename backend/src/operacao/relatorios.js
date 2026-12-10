@@ -4,7 +4,7 @@ const { authorize } = require('../middlewares/authorizationMiddleware');
 const Veiculo = require('../models/Veiculo');
 const Localizacao = require('../models/Localizacao');
 const Motorista = require('../models/Motorista');
-const { Registro, Notificacao, Amostra } = require('./modelos');
+const { Registro, Notificacao, Amostra, Dispositivo } = require('./modelos');
 const { id, horario } = require('./validacao');
 const { gerarResumoSemanal } = require('./resumoSemanal');
 const { metrosEntre } = require('./telemetria');
@@ -12,28 +12,33 @@ const { consultarTrajeto, gerarKml } = require('./trajetoRelatorio');
 const { consultarHistorico } = require('../services/historicoArquivo');
 const campos = [
   ['dataHora', 'Horário da medição'], ['tipoRegistro', 'Tipo do registro'], ['recebidoEm', 'Horário do recebimento'], ['latitude', 'Latitude'], ['longitude', 'Longitude'],
-  ['velocidade', 'Velocidade (km/h)'], ['ignicao', 'Ignição'], ['fonte', 'Origem'], ['motoristaId', 'Identificador do motorista'],
+  ['velocidade', 'Velocidade (km/h)'], ['ignicao', 'Ignição'], ['fonte', 'Origem'], ['equipamento', 'Equipamento de origem'], ['motoristaId', 'Identificador do motorista'],
   ['telemetria.odometroKm', 'Odômetro (km)'], ['telemetria.rpm', 'RPM'], ['telemetria.combustivelPct', 'Combustível (%)'],
   ['telemetria.combustivelLitros', 'Combustível (litros)'], ['telemetria.temperaturaMotor', 'Temperatura do motor (°C)'],
   ['telemetria.temperaturaCarga', 'Temperatura da carga (°C)'], ['telemetria.tensaoBateria', 'Bateria (V)'],
   ['telemetria.horimetroHoras', 'Horímetro (h)'], ['telemetria.bateriaEquipamentoPct', 'Bateria do equipamento (%)'],
   ['telemetria.alimentacaoExterna', 'Alimentação externa'], ['telemetria.rodas', 'Pressão e temperatura por roda'],
   ['telemetria.portaAberta', 'Porta aberta'], ['telemetria.passageiroPresente', 'Passageiro presente'], ['telemetria.dtcs', 'Códigos DTC'],
-  ['telemetria.eventosCamera', 'Eventos da câmera'], ['telemetria.aceleracaoMss', 'Aceleração (m/s²)'], ['telemetria.curvaMss', 'Aceleração lateral (m/s²)'], ['telemetria.rede', 'Rede informada'],
+  ['telemetria.eventosCamera', 'Eventos da câmera'], ['telemetria.eventosDirecao', 'Eventos de direção'], ['telemetria.aceleracaoMss', 'Aceleração (m/s²)'], ['telemetria.curvaMss', 'Aceleração lateral (m/s²)'], ['telemetria.rede', 'Rede informada'],
 ].map(([key, label]) => ({ key, label }));
 const extrair = (obj, key) => key.split('.').reduce((a, k) => a?.[k], obj) ?? null;
 const consultar = async (clienteId, body) => {
-  const { veiculoId, inicio, fim, colunas } = body || {};
+  const { veiculoId, inicio, fim, colunas, dispositivoId } = body || {};
   if (!id(veiculoId) || !horario(inicio) || !horario(fim) || Date.parse(inicio) > Date.parse(fim) || Date.parse(fim) - Date.parse(inicio) > 366 * 86400000 || !Array.isArray(colunas) || !colunas.length || colunas.length > campos.length || colunas.some((k) => !campos.some((c) => c.key === k)))
     throw Object.assign(new Error('Selecione veículo, período de até 366 dias e campos válidos.'), { status: 400 });
   if (!(await Veiculo.exists({ _id: veiculoId, clienteId }))) throw Object.assign(new Error('Veículo da empresa não encontrado.'), { status: 404 });
+  if (dispositivoId && (!id(dispositivoId) || !(await Dispositivo.exists({ _id: dispositivoId, clienteId, veiculoId }))))
+    throw Object.assign(new Error('Equipamento não pertence ao veículo selecionado.'), { status: 400 });
   const selecionadas = [...new Set(colunas)];
   const filtro = { veiculoId, dataHora: { $gte: new Date(inicio), $lte: new Date(fim) } };
   const [gps, amostras] = await Promise.all([
-    consultarHistorico(Localizacao, filtro, { limite: 2001 }),
-    body.incluirSemGPS === true ? consultarHistorico(Amostra, { ...filtro, clienteId }, { limite: 2001 }) : [],
+    consultarHistorico(Localizacao, { ...filtro, ...(dispositivoId ? { dispositivoId } : {}) }, { limite: 2001, ...(selecionadas.includes('equipamento') ? { campos: '+dispositivoId' } : {}) }),
+    body.incluirSemGPS === true && !dispositivoId ? consultarHistorico(Amostra, { ...filtro, clienteId }, { limite: 2001 }) : [],
   ]);
-  const registros = [...gps.map((p) => ({ ...p, tipoRegistro: 'posição' })), ...amostras.map((p) => ({ ...p, tipoRegistro: 'telemetria sem GPS' }))].sort((a, b) => new Date(b.dataHora) - new Date(a.dataHora));
+  const ids = selecionadas.includes('equipamento') ? [...new Set(gps.filter(p => p.dispositivoId).map(p => String(p.dispositivoId)))] : [];
+  const dispositivos = ids.length ? await Dispositivo.find({ clienteId, _id: { $in: ids } }).select('_id nome').lean() : [];
+  const nomes = new Map(dispositivos.map(d => [String(d._id), d.nome]));
+  const registros = [...gps.map((p) => ({ ...p, equipamento: nomes.get(String(p.dispositivoId)) || null, tipoRegistro: 'posição' })), ...amostras.map((p) => ({ ...p, tipoRegistro: 'telemetria sem GPS' }))].sort((a, b) => new Date(b.dataHora) - new Date(a.dataHora));
   const dados = registros.slice(0, 2000).reverse().map((p) => Object.fromEntries(selecionadas.map((key) => [key, extrair(p, key)])));
   return { dados, colunas: selecionadas.map((key) => campos.find((c) => c.key === key)), limitado: registros.length > 2000, quantidade: dados.length };
 };
@@ -70,6 +75,14 @@ router.get('/resumo-semanal', async (req, res) => {
   } catch {
     return res.status(503).json({ sucesso: false, mensagem: 'Resumo semanal indisponível.' });
   }
+});
+router.get('/equipamentos/:veiculoId', async (req, res) => {
+  try {
+    const { veiculoId } = req.params; const { clienteId } = req.user;
+    if (!id(veiculoId) || !(await Veiculo.exists({ _id: veiculoId, clienteId }))) return res.status(404).json({ sucesso: false, mensagem: 'Veículo não encontrado.' });
+    const dados = await Dispositivo.find({ clienteId, veiculoId }).select('_id nome').sort({ nome: 1 }).lean();
+    return res.json({ sucesso: true, dados });
+  } catch { return res.status(503).json({ sucesso: false, mensagem: 'Equipamentos indisponíveis.' }); }
 });
 router.get('/campos', (req, res) => res.json({ sucesso: true, dados: campos }));
 router.post('/consultar', async (req, res) => {
