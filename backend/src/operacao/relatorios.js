@@ -35,6 +35,36 @@ const resumirLeituras = (registros, selecionadas) => selecionadas
       ...(numeros.length ? { minimo: Math.min(...numeros), maximo: Math.max(...numeros),
         media: Number((numeros.reduce((a, b) => a + b, 0) / numeros.length).toFixed(2)) } : {}) };
   });
+// Tempos observados em intervalos de no máximo cinco minutos, sem extrapolar.
+const resumirOperacao = registros => {
+  const reais = registros.filter(p => p.fonte !== 'simulado');
+  const gps = reais.filter(p => p.tipoRegistro === 'posição');
+  const atividade = require('../services/historicoAtividade').resumirAtividade(gps);
+  const tempos = { ligadoSegundos: 0, desligadoSegundos: 0, ociosoSegundos: 0, ignicaoDesconhecidaSegundos: 0, intervalosIgnicao: 0, intervalosOciosidade: 0 };
+  for (let i = 1; i < reais.length; i++) {
+    const a = reais[i-1], b = reais[i];
+    const segundos = (new Date(b.dataHora) - new Date(a.dataHora)) / 1000;
+    if (!Number.isFinite(segundos) || segundos <= 0) continue;
+    if (segundos > 300 || typeof a.ignicao !== 'boolean' || typeof b.ignicao !== 'boolean') {
+      tempos.ignicaoDesconhecidaSegundos += segundos;
+      continue;
+    }
+    tempos.intervalosIgnicao++;
+    tempos[a.ignicao ? 'ligadoSegundos' : 'desligadoSegundos'] += segundos;
+    if (a.tipoRegistro === 'posição' && b.tipoRegistro === 'posição' &&
+        a.status !== 'Sem sinal' && b.status !== 'Sem sinal' &&
+        Number.isFinite(a.velocidade) && a.velocidade >= 0 && a.velocidade <= 300 && Number.isFinite(b.velocidade)) {
+      tempos.intervalosOciosidade++;
+      if (a.ignicao && a.velocidade <= 5) tempos.ociosoSegundos += segundos;
+    }
+  }
+  const velocidades = gps.filter(p => p.status !== 'Sem sinal' && Number.isFinite(p.velocidade) && p.velocidade >= 0 && p.velocidade <= 300).map(p => p.velocidade);
+  return { registrosReais: reais.length, registrosSimulados: registros.length - reais.length, ...tempos,
+    ...atividade.resumo, intervalosDesconhecidos: atividade.intervalosDesconhecidos,
+    velocidadeMaxima: velocidades.length ? Math.max(...velocidades) : null,
+    velocidadeMedia: velocidades.length ? Number((velocidades.reduce((a,b)=>a+b,0)/velocidades.length).toFixed(2)) : null,
+    temAtividade: atividade.trechos.length > 0 };
+};
 const consultar = async (clienteId, body) => {
   const { veiculoId, inicio, fim, colunas } = body || {};
   if (!id(veiculoId) || !horario(inicio) || !horario(fim) || Date.parse(inicio) > Date.parse(fim) || Date.parse(fim) - Date.parse(inicio) > 366 * 86400000 || !Array.isArray(colunas) || !colunas.length || colunas.length > campos.length || colunas.some((k) => !campos.some((c) => c.key === k)))
@@ -50,7 +80,7 @@ const consultar = async (clienteId, body) => {
   const amostra = registros.slice(0, 2000).reverse();
   const dados = amostra.map((p) => Object.fromEntries(selecionadas.map((key) => [key, extrair(p, key)])));
   return { dados, colunas: selecionadas.map((key) => campos.find((c) => c.key === key)), limitado: registros.length > 2000, quantidade: dados.length, resumo: resumirLeituras(amostra, selecionadas),
-    tipos: { posicoes: amostra.filter(p => p.tipoRegistro === 'posição').length, semGPS: amostra.filter(p => p.tipoRegistro === 'telemetria sem GPS').length } };
+    operacao: resumirOperacao(amostra), tipos: { posicoes: amostra.filter(p => p.tipoRegistro === 'posição').length, semGPS: amostra.filter(p => p.tipoRegistro === 'telemetria sem GPS').length } };
 };
 const celulaCSV = (value) => {
   let texto = value === null || value === undefined ? '' : Array.isArray(value) ? value.map(item => item && typeof item === 'object' ? JSON.stringify(item) : item).join(' | ') : value instanceof Date ? value.toISOString() : String(value);
@@ -162,4 +192,4 @@ router.get('/financeiro', async (req, res) => {
       criterio: 'Somente veículos reais próprios. Custos registrados no período; distância pelo intervalo observado de odômetro, sem regressões. Custo/km indicativo, sem salários, impostos ou depreciação; não substitui contabilidade.' });
   } catch (e) { res.status(503).json({ sucesso: false, mensagem: e.code === 'ARQUIVO_HISTORICO_INDISPONIVEL' ? e.message : 'Resumo financeiro indisponível.' }); }
 });
-module.exports = { router, consultar, campos, csv, celulaCSV, resumirLeituras };
+module.exports = { router, consultar, campos, csv, celulaCSV, resumirLeituras, resumirOperacao };

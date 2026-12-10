@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module';
 import { expect, it } from 'vitest';
 const require = createRequire(import.meta.url);
-const { resumirLeituras, campos, celulaCSV } = require('../src/operacao/relatorios');
+const { resumirLeituras, campos, celulaCSV, resumirOperacao } = require('../src/operacao/relatorios');
 
 it('distingue combustível e RPM zero, sensore ausente e última leitura válida', () => {
   const registros = [
@@ -27,4 +27,10 @@ it('preserva números negativos no CSV e neutraliza fórmulas textuais',()=>{
   expect(celulaCSV(-5)).toBe('"-5"');
   expect(celulaCSV('=1+1')).toBe('"\'=1+1"');
   expect(celulaCSV(null)).toBe('""');
+});
+
+it('estima ignição, movimento e ociosidade sem extrapolar lacunas nem simulações',()=>{
+ const p=(min,velocidade,ignicao,extras={})=>({dataHora:new Date(Date.UTC(2026,11,10,12,min)),latitude:-15.8,longitude:-47.9,velocidade,ignicao,tipoRegistro:'posição',...extras});
+ const r=resumirOperacao([p(0,0,true),p(1,20,true),p(2,0,false),p(10,0,false),p(11,0,false),p(12,100,true,{fonte:'simulado'})]);
+ expect(r).toMatchObject({registrosReais:5,registrosSimulados:1,ligadoSegundos:120,desligadoSegundos:60,ociosoSegundos:60,ignicaoDesconhecidaSegundos:480,velocidadeMaxima:20});
 });
