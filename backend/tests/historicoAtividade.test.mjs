@@ -34,3 +34,15 @@ it('não inventa atividade com uma única posição ou histórico vazio', () => 
   expect(resumirAtividade([]).trechos).toEqual([]);
   expect(resumirAtividade([ponto(0, 0)]).trechos).toEqual([]);
 });
+
+it('não liga coordenadas de dispositivos diferentes ou saltos impossíveis', () => {
+  const resultado = resumirAtividade([ponto(0, 20, { dispositivoId: 'rst' }), ponto(10, 20, { dispositivoId: 'dashcam' }), ponto(20, 20, { dispositivoId: 'dashcam', longitude: 10 })]);
+  expect(resultado.resumo.distanciaKm).toBe(0);
+  expect(resultado.intervalosDesconhecidos).toBe(2);
+});
+it('seleciona uma só origem ao encontrar GPS concorrentes', () => {
+  const { selecionarFonte } = require('../src/services/fonteTrajeto');
+  const rst = [ponto(0, 20, { dispositivoId: 'rst' }), ponto(20, 30, { dispositivoId: 'rst' })];
+  const dashcam = ponto(30, 0, { dispositivoId: 'dashcam' });
+  expect(selecionarFonte([rst[0], dashcam, rst[1]])).toEqual({ posicoes: rst, multiplas: true });
+});

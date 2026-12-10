@@ -55,3 +55,8 @@ it('financeiro não apresenta custo/km sem base ou com regressão do odômetro',
 });
 
 it('não divide custos de veículo sem leituras pela distância de outro veículo',()=>{const leituras=[{veiculoId:'a',dataHora:'2026-01-01T10:00:00Z',telemetria:{odometroKm:100}},{veiculoId:'a',dataHora:'2026-01-01T11:00:00Z',telemetria:{odometroKm:110}}];expect(resumirFinanceiro([{dados:{veiculoId:'b',valorReais:100,litros:10}}],[],leituras).custoPorKmReais).toBeNull();});
+
+it('Traccar preserva múltiplos eventos de direção na mesma mensagem', () => {
+ const r = converterTraccar({device:{uniqueId:'abc'},position:{id:123,fixTime:'2026-12-10T10:00:00Z',latitude:1,longitude:2,attributes:{alarm:'hardBraking,hardCornering,hardBraking'}}},'abc');
+ expect(r.telemetria.eventosDirecao).toEqual(['frenagem','curva']);
+});

@@ -41,6 +41,7 @@ export default function HistoricoRastreamento({ placa, veiculoId }) {
     {(erro || erroFiltro) && <p role="alert">{erroFiltro || erro}</p>}
     {historico && <>
       <p>{historico.quantidade} posições encontradas.</p>
+      {historico.fontesSeparadas && <p role="status">Há mais de uma origem GPS. O trajeto usa somente a origem com movimento válido mais recente, ou a última origem válida se não houver movimento. Os demais registros continuam disponíveis nos relatórios.</p>}
       <HistoricoAtividade atividade={historico.atividade} limitado={historico.limitado} />
       {historico.limitado && <p role="status">Exibindo somente as 500 posições mais recentes deste período. Reduza o período para consultar os demais pontos.</p>}
       {!historico.dados.length ? <p>Nenhuma posição encontrada neste período.</p> : <>

@@ -23,7 +23,9 @@ const resumirAtividade = (posicoes) => {
     const seguinte = posicoes[i];
     const dt = Date.parse(seguinte.dataHora) - Date.parse(anterior.dataHora);
     if (!Number.isFinite(dt) || dt <= 0) { atual = null; continue; }
-    if (dt > LIMITE_INTERVALO_MS || !amostraValida(anterior) || !amostraValida(seguinte)) {
+    if (dt > LIMITE_INTERVALO_MS || !amostraValida(anterior) || !amostraValida(seguinte) ||
+        String(anterior.dispositivoId || '') !== String(seguinte.dispositivoId || '') ||
+        distanciaKm(anterior, seguinte) * 3600000 / dt > 300) {
       intervalosDesconhecidos++;
       tempoDesconhecidoSegundos += dt / 1000;
       atual = null;

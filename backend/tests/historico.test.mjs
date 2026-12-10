@@ -13,7 +13,7 @@ it('restringe a consulta à empresa proprietária ou espelhada e aplica período
   const find = vi.spyOn(Veiculo, 'find').mockReturnValue({ limit: async () => [{ _id: id }] });
   const lean = vi.fn().mockResolvedValue([{ _id: 'b' }, { _id: 'a' }]);
   const sort = vi.fn().mockReturnValue({ limit: vi.fn().mockReturnValue({ lean }) });
-  const positions = vi.spyOn(Localizacao, 'find').mockReturnValue({ sort });
+  const positions = vi.spyOn(Localizacao, 'find').mockReturnValue({ select: () => ({ sort }) });
   const cercas = vi.spyOn(Registro, 'find');
   const response = res();
   await consultarHistorico(req({ veiculoId: id, inicio: '2026-10-26T00:00:00.000Z', fim: '2026-10-26T23:59:00.000Z' }), response);
@@ -25,7 +25,7 @@ it('restringe a consulta à empresa proprietária ou espelhada e aplica período
 });
 it('consulta cercas vigentes apenas para veículo próprio e devolve os dados cartográficos', async () => {
   vi.spyOn(Veiculo, 'find').mockReturnValue({ limit: async () => [{ _id: id, clienteId: 'empresa' }] });
-  vi.spyOn(Localizacao, 'find').mockReturnValue({ sort: () => ({ limit: () => ({ lean: async () => [] }) }) });
+  vi.spyOn(Localizacao, 'find').mockReturnValue({ select: () => ({ sort: () => ({ limit: () => ({ lean: async () => [] }) }) }) });
   const cerca = { nome: 'Pátio', latitude: -15.8, longitude: -47.9, raioMetros: 500 };
   const buscar = vi.spyOn(Registro, 'find').mockReturnValue({
     select: () => ({ sort: () => ({ limit: () => ({ lean: async () => [{ dados: cerca }] }) }) }),
@@ -59,7 +59,7 @@ it.each([
 it('limita respostas a 500 posições e avisa sobre truncamento', async () => {
   vi.spyOn(Veiculo, 'find').mockReturnValue({ limit: async () => [{ _id: id }] });
   const limit = vi.fn().mockReturnValue({ lean: async () => Array.from({ length: 501 }, (_, i) => ({ _id: i })) });
-  vi.spyOn(Localizacao, 'find').mockReturnValue({ sort: () => ({ limit }) });
+  vi.spyOn(Localizacao, 'find').mockReturnValue({ select: () => ({ sort: () => ({ limit }) }) });
   const response = res(); await consultarHistorico(req(), response);
   expect(limit).toHaveBeenCalledWith(501);
   expect(response.json.mock.calls[0][0]).toMatchObject({ quantidade: 500, limitado: true });
