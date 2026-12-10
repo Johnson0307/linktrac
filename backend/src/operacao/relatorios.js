@@ -19,9 +19,22 @@ const campos = [
   ['telemetria.horimetroHoras', 'Horímetro (h)'], ['telemetria.bateriaEquipamentoPct', 'Bateria do equipamento (%)'],
   ['telemetria.alimentacaoExterna', 'Alimentação externa'], ['telemetria.rodas', 'Pressão e temperatura por roda'],
   ['telemetria.portaAberta', 'Porta aberta'], ['telemetria.passageiroPresente', 'Passageiro presente'], ['telemetria.dtcs', 'Códigos DTC'],
-  ['telemetria.eventosCamera', 'Eventos da câmera'], ['telemetria.aceleracaoMss', 'Aceleração (m/s²)'], ['telemetria.curvaMss', 'Aceleração lateral (m/s²)'], ['telemetria.rede', 'Rede informada'],
+  ['telemetria.eventosCamera', 'Eventos da câmera'], ['telemetria.eventosDirecao', 'Eventos de condução'], ['telemetria.sensores', 'Sensores externos'],
+  ['telemetria.identificadorMotorista', 'Identificação do motorista pelo equipamento'], ['telemetria.dpfFuligemPct', 'Fuligem DPF (%)'], ['telemetria.dpfLuz', 'Luz DPF acesa'], ['telemetria.dpfRegeneracao', 'Regeneração do DPF'], ['telemetria.dpfRegeneracoesInterrompidas', 'Regenerações interrompidas'], ['telemetria.aceleracaoMss', 'Aceleração (m/s²)'], ['telemetria.curvaMss', 'Aceleração lateral (m/s²)'], ['telemetria.rede', 'Rede informada'],
 ].map(([key, label]) => ({ key, label }));
 const extrair = (obj, key) => key.split('.').reduce((a, k) => a?.[k], obj) ?? null;
+const resumirLeituras = (registros, selecionadas) => selecionadas
+  .filter(key => key.startsWith('telemetria.') || key === 'velocidade' || key === 'ignicao')
+  .map(key => {
+    const leituras = registros.map(p => ({ valor: extrair(p, key), dataHora: p.dataHora }))
+      .filter(({ valor }) => valor !== null && (typeof valor !== 'number' || Number.isFinite(valor)));
+    const numeros = leituras.filter(({ valor }) => typeof valor === 'number').map(({ valor }) => valor);
+    const ultima = leituras.at(-1);
+    return { key, quantidade: leituras.length, ausentes: registros.length - leituras.length,
+      ultimo: ultima?.valor ?? null, ultimaDataHora: ultima?.dataHora ?? null,
+      ...(numeros.length ? { minimo: Math.min(...numeros), maximo: Math.max(...numeros),
+        media: Number((numeros.reduce((a, b) => a + b, 0) / numeros.length).toFixed(2)) } : {}) };
+  });
 const consultar = async (clienteId, body) => {
   const { veiculoId, inicio, fim, colunas } = body || {};
   if (!id(veiculoId) || !horario(inicio) || !horario(fim) || Date.parse(inicio) > Date.parse(fim) || Date.parse(fim) - Date.parse(inicio) > 366 * 86400000 || !Array.isArray(colunas) || !colunas.length || colunas.length > campos.length || colunas.some((k) => !campos.some((c) => c.key === k)))
@@ -34,12 +47,14 @@ const consultar = async (clienteId, body) => {
     body.incluirSemGPS === true ? consultarHistorico(Amostra, { ...filtro, clienteId }, { limite: 2001 }) : [],
   ]);
   const registros = [...gps.map((p) => ({ ...p, tipoRegistro: 'posição' })), ...amostras.map((p) => ({ ...p, tipoRegistro: 'telemetria sem GPS' }))].sort((a, b) => new Date(b.dataHora) - new Date(a.dataHora));
-  const dados = registros.slice(0, 2000).reverse().map((p) => Object.fromEntries(selecionadas.map((key) => [key, extrair(p, key)])));
-  return { dados, colunas: selecionadas.map((key) => campos.find((c) => c.key === key)), limitado: registros.length > 2000, quantidade: dados.length };
+  const amostra = registros.slice(0, 2000).reverse();
+  const dados = amostra.map((p) => Object.fromEntries(selecionadas.map((key) => [key, extrair(p, key)])));
+  return { dados, colunas: selecionadas.map((key) => campos.find((c) => c.key === key)), limitado: registros.length > 2000, quantidade: dados.length, resumo: resumirLeituras(amostra, selecionadas),
+    tipos: { posicoes: amostra.filter(p => p.tipoRegistro === 'posição').length, semGPS: amostra.filter(p => p.tipoRegistro === 'telemetria sem GPS').length } };
 };
 const celulaCSV = (value) => {
   let texto = value === null || value === undefined ? '' : Array.isArray(value) ? value.map(item => item && typeof item === 'object' ? JSON.stringify(item) : item).join(' | ') : value instanceof Date ? value.toISOString() : String(value);
-  if (/^[\s]*[=+\-@]/.test(texto) || /^[\t\r]/.test(texto)) texto = `'${texto}`;
+  if (typeof value !== 'number' && (/^[\s]*[=+\-@]/.test(texto) || /^[\t\r]/.test(texto))) texto = `'${texto}`;
   return `"${texto.replace(/"/g, '""')}"`;
 };
 const csv = (resultado) => '\uFEFF' + [resultado.colunas.map((c) => celulaCSV(c.label)).join(';'), ...resultado.dados.map((row) => resultado.colunas.map((c) => celulaCSV(row[c.key])).join(';'))].join('\r\n');
@@ -147,4 +162,4 @@ router.get('/financeiro', async (req, res) => {
       criterio: 'Somente veículos reais próprios. Custos registrados no período; distância pelo intervalo observado de odômetro, sem regressões. Custo/km indicativo, sem salários, impostos ou depreciação; não substitui contabilidade.' });
   } catch (e) { res.status(503).json({ sucesso: false, mensagem: e.code === 'ARQUIVO_HISTORICO_INDISPONIVEL' ? e.message : 'Resumo financeiro indisponível.' }); }
 });
-module.exports = { router, consultar, campos, csv, celulaCSV };
+module.exports = { router, consultar, campos, csv, celulaCSV, resumirLeituras };
